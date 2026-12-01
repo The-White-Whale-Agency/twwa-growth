@@ -17,7 +17,7 @@ The scripts feed measurement and the weekly run (they work unattended and write 
 
 ## One-time agency setup
 
-`python3 scripts/google_login.py setup` prints the steps. Short version: one Google Cloud project owned by the agency with the Search Console API, Analytics Data API and Analytics Admin API enabled; an OAuth consent screen set to "In production" (a screen in "Testing" expires the login every 7 days); an OAuth client of type Desktop app. Then:
+`python3 scripts/google_login.py setup` prints the steps. Short version: one Google Cloud project owned by the agency with the Search Console API, Analytics Data API and Analytics Admin API enabled; an OAuth consent screen with the agency account as test user (status "Testing" works without any verification but expires the login every 7 days: run `login` again weekly; "In production" removes the expiry but Google may ask for verification, which you can skip for your own account); an OAuth client of type **Desktop app** (a "Web application" client does not work). `google_login.py status` shows how old the login is. Then:
 
 ```
 python3 scripts/google_login.py login --client-json ~/.config/twwa-growth/client_secret.json

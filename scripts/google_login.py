@@ -11,6 +11,7 @@ property; it then sees every client. Tokens and the client secret are never prin
 from __future__ import annotations
 
 import base64
+import datetime as _dt
 import hashlib
 import json
 import os
@@ -36,11 +37,15 @@ SETUP = """One-time setup (agency side, about 10 minutes, free):
 1. console.cloud.google.com: create a project (any name, e.g. "twwa-growth"). It belongs to the agency, not to a client.
 2. APIs and services > Library: enable "Google Search Console API", "Google Analytics Data API",
    "Google Analytics Admin API".
-3. APIs and services > OAuth consent screen: user type External, add your Google account as test user, then
-   press "Publish app" (status "In production"). While the status is "Testing", Google expires the login
-   after 7 days. Without verification Google shows an "unverified app" warning once at sign-in; for your own
-   account choose Advanced > continue. The scopes are read only (webmasters.readonly, analytics.readonly).
-4. APIs and services > Credentials > Create credentials > OAuth client ID > Application type "Desktop app".
+3. Google Auth Platform: Branding (app name, support e-mail, developer e-mail; leave logo and links empty),
+   Audience = External, add the agency Google account under "Test users". Two ways to run it:
+   - Status "Testing" (no verification, nothing to submit): works, but Google expires the login 7 days after
+     each sign-in. Run `login` again about once a week; `status` shows the age.
+   - Status "In production" ("Publish app"): no 7-day expiry. Google may ask for verification (video, privacy
+     page) to remove the "unverified app" warning; for your own account you can skip verification and click
+     Advanced > continue at sign-in. Re-run `login` after publishing, a login made in Testing still expires.
+   The scopes are read only (webmasters.readonly, analytics.readonly). Add them under Data Access.
+4. Google Auth Platform > Clients > Create client > Application type "Desktop app" (not "Web application").
    Download the JSON and keep it outside every repository (e.g. ~/.config/twwa-growth/client_secret.json).
 5. python3 scripts/google_login.py login --client-json ~/.config/twwa-growth/client_secret.json
 
@@ -72,7 +77,8 @@ def read_client(path: str) -> Dict[str, str]:
         raise ValueError("%s is not an OAuth client JSON (expected an 'installed' block with client_id and client_secret). "
                          "Create the client with application type 'Desktop app'." % path)
     if "installed" not in raw:
-        raise ValueError("The client is a web client. Create an OAuth client of type 'Desktop app' (loopback sign-in).")
+        raise ValueError("This is a 'Web application' client, which needs fixed redirect addresses. In Google Auth Platform > Clients "
+                         "create a new client of type 'Desktop app' and download its JSON.")
     return {"client_id": block["client_id"], "client_secret": block["client_secret"], "project_id": block.get("project_id") or ""}
 
 
@@ -84,7 +90,7 @@ def auth_url(client_id: str, redirect_uri: str, challenge: str, state: str, scop
 
 def credentials_blob(client: Dict[str, str], refresh_token: str) -> Dict[str, str]:
     blob = {"type": "authorized_user", "client_id": client["client_id"], "client_secret": client["client_secret"],
-            "refresh_token": refresh_token}
+            "refresh_token": refresh_token, "twwa_issued_at": _dt.date.today().isoformat()}
     if client.get("project_id"):
         blob["quota_project_id"] = client["project_id"]
     return blob
@@ -220,11 +226,24 @@ def cmd_status(args: Any) -> int:
     scopes = set(((info.json() or {}).get("scope") or "").split()) if info.ok else set()
     res.update({"usable": True, "scopes": sorted(scopes), "missing_scopes": [s for s in google_auth.LOGIN_SCOPES if scopes and s not in scopes]})
     try:
+        with open(path, "r", encoding="utf-8") as fh:
+            issued = (json.load(fh) or {}).get("twwa_issued_at")
+        if issued:
+            res["login_age_days"] = (_dt.date.today() - _dt.date.fromisoformat(issued)).days
+    except (OSError, ValueError):
+        pass
+    try:
         res["file_mode"] = oct(os.stat(path).st_mode & 0o777)
     except OSError:
         pass
-    cli.emit(res, args, "Google login works. Scopes: %s%s" % (", ".join(sorted(scopes)) or "not reported",
-                                                           ("\nMISSING: " + ", ".join(res["missing_scopes"])) if res["missing_scopes"] else ""))
+    age = res.get("login_age_days")
+    note = ""
+    if age is not None:
+        note = "\nLogin is %d day(s) old. An app in status 'Testing' loses the login after 7 days: run login again then." % age
+        if age >= 6:
+            note += " It is due now."
+    cli.emit(res, args, "Google login works. Scopes: %s%s%s" % (", ".join(sorted(scopes)) or "not reported",
+                                                              ("\nMISSING: " + ", ".join(res["missing_scopes"])) if res["missing_scopes"] else "", note))
     return cli.EXIT_FAIL if res["missing_scopes"] else cli.EXIT_OK
 
 

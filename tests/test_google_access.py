@@ -47,8 +47,9 @@ class LoginTests(unittest.TestCase):
             ok.write_text(json.dumps({"installed": {"client_id": "a", "client_secret": "b", "project_id": "p"}}))
             web.write_text(json.dumps({"web": {"client_id": "a", "client_secret": "b"}}))
             self.assertEqual(google_login.read_client(str(ok)), {"client_id": "a", "client_secret": "b", "project_id": "p"})
-            with self.assertRaises(ValueError):
+            with self.assertRaises(ValueError) as cm:
                 google_login.read_client(str(web))
+            self.assertIn("Desktop app", str(cm.exception))
 
     def test_credentials_file_is_private_and_usable_by_google_auth(self):
         with tempfile.TemporaryDirectory() as d:
@@ -57,6 +58,7 @@ class LoginTests(unittest.TestCase):
             google_login.write_credentials(str(path), blob)
             self.assertEqual(stat.S_IMODE(path.stat().st_mode), 0o600)
             self.assertEqual(json.loads(path.read_text())["quota_project_id"], "p")
+            self.assertRegex(json.loads(path.read_text())["twwa_issued_at"], r"^\d{4}-\d{2}-\d{2}$")
             google_auth._CACHE.clear()
             env = {"TWWA_GOOGLE_CREDENTIALS": str(path)}
             with mock.patch.dict(os.environ, env, clear=False):
