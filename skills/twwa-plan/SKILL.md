@@ -10,7 +10,7 @@ If `${CLAUDE_PLUGIN_ROOT}` is empty, the plugin root is two directories above th
 ## Steps
 
 1. Preconditions: a check younger than 7 days and a teardown younger than 35 days (`twwa_state.py status`). Without a teardown only P1 and table-stakes items are planned.
-2. `opportunities.py detect`, then `plan.py rank`.
+2. Fresh data first when the last snapshots are older than 7 days: `gsc.py snapshot`, `ga4.py snapshot`. Then `opportunities.py detect`, then `plan.py rank`. To understand why a page under-performs (device, source, drop-off), ask GA4 through the Google Analytics MCP (`run_report`, tool list in `twwa-growth`) and cite the property and date range in the hypothesis.
 3. For every item in the cycle, write a real hypothesis from the teardown evidence ("Wenn die Landingpage einen Abschnitt Fassadensanierung mit 3 belegten Projekten aus Musterstadt bekommt, steigen die Impressionen für 'fassadensanierung musterstadt', weil der Gewinner genau das hat und wir nicht"), pick control pages, then run the printed `twwa_actions.py propose ...` line. Exit 4 = cap, STOP, spend or scope: report, never bypass. Scope items run with `--as-proposal` and become a German offer in `proposals/` (no price).
 4. `twwa_actions.py packet <id>` per action for the owner (German, preview link once built).
 5. Present: the cycle (≤ 5), why each item (teardown numbers), owner effort in minutes, what waits and why. Approvals are recorded only when someone actually said yes: `twwa_actions.py approve <id> --role twwa|owner --by ... --channel ... --evidence ...`.

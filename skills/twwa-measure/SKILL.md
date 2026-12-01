@@ -11,5 +11,5 @@ If `${CLAUDE_PLUGIN_ROOT}` is empty, the plugin root is two directories above th
 2. `twwa_actions.py due` then `measure.py evaluate --write` (difference in differences against control pages; small data = "noch zu früh" / "zu wenig Daten"). Each verdict also goes to the agency learning log.
 3. Loss verdicts are revert candidates: propose `twwa_actions.py rollback <id>` to the operator, do not run it unattended.
 4. `measure.py alerts`: any P1 goes to the operator immediately.
-5. After the snapshots `opportunities.py detect` joins Search Console and GA4: money pages with visits but no enquiry, missing key events, and the Search Console vs GA4 gap (information only). For a free question to GA4 use the Google Analytics MCP (`run_report`), read only.
+5. After the snapshots `opportunities.py detect` joins Search Console and GA4: money pages with visits but no enquiry, missing key events, and the Search Console vs GA4 gap (information only). For a free question to GA4 use the Google Analytics MCP (`mcp__plugin_twwa-growth_analytics-mcp__run_report`), read only; snapshots stay the evidence for verdicts.
 6. Monthly: `learning.py summary` and `learning.py suggest` (suggestions are never applied automatically).

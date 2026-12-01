@@ -11,6 +11,8 @@ One agency Google login sees every client that has added it as a user. The clien
 | Both | `opportunities.py detect` | striking-distance queries, CTR outliers, cannibalisation (GSC) and money pages without enquiries, low engagement, missing key events, GSC vs GA4 gap (GA4) |
 | GA4, interactive | official Google Analytics MCP (`analytics-mcp`, shipped in `.mcp.json`) | free questions to the property: `get_account_summaries`, `run_report`, `run_realtime_report`, `run_funnel_report`, `run_conversions_report`, custom dimensions and metrics. Read only (no `--allow-write`) |
 
+The MCP loads with the plugin once `twwa-growth` is installed (tool names start with `mcp__plugin_twwa-growth_analytics-mcp__`); it needs `uvx` (installed with `uv`) and the login file. The entry skill and the plan and measure skills tell the agent when to use it.
+
 The scripts feed measurement and the weekly run (they work unattended and write snapshots); the MCP is for exploring a property by hand ("which landing pages bring calls, split by device"). Both read the same login file.
 
 ## One-time agency setup

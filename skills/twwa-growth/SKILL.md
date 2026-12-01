@@ -38,6 +38,10 @@ Load `references/modes.md` for the exact phase sequence of the chosen mode and `
 - Estimate a number that was not measured: say "nicht geprüft".
 - Produce link exchanges, review incentives, town-swap pages, page quotas, click or traffic bots.
 
+## Google data (Search Console and GA4)
+
+Two layers, one login (`../../references/google-access.md`). The scripts (`gsc.py snapshot`, `ga4.py snapshot`, then `opportunities.py detect`) produce the numbers that planning and measurement use; they also run unattended. The official Google Analytics MCP ships with this plugin (read only) and is the tool for open questions to GA4 ("which landing pages bring calls, by device", "where do organic visitors drop off"): `mcp__plugin_twwa-growth_analytics-mcp__run_report`, `run_realtime_report`, `run_funnel_report`, `run_conversions_report`, `get_account_summaries`, `get_property_details`, `get_custom_dimensions_and_metrics`. If those tools are not listed, load them with ToolSearch ("analytics-mcp"); if they do not exist the plugin is not installed or the Google login is missing: say so and use the scripts. A number from the MCP that goes into a plan or report is first saved as a snapshot or quoted with property and date range; never estimate what the property did not return.
+
 ## Optional integrations
 
 If installed, prefer them for the step, otherwise the plugin's own scripts do it (mapping: `../../references/integrations.md`): a browser tool for manual SERP and AI observations, Vercel MCP for analytics and deployments, Exa for research, a humanizer for German copy review, claude-seo/searchfit skills for a second audit opinion.
