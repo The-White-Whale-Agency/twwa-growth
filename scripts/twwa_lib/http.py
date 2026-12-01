@@ -17,7 +17,9 @@ from __future__ import annotations
 
 import ipaddress
 import json
+import os
 import socket
+import ssl
 import time
 import urllib.error
 import urllib.parse
@@ -166,7 +168,32 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-_OPENER = urllib.request.build_opener(_NoRedirect)
+CA_FILE_CANDIDATES = ("/etc/ssl/cert.pem", "/etc/ssl/certs/ca-certificates.crt", "/etc/pki/tls/certs/ca-bundle.crt",
+                      "/opt/homebrew/etc/ca-certificates/cert.pem", "/usr/local/etc/openssl/cert.pem")
+
+
+def pick_ca_file(candidates: Any = CA_FILE_CANDIDATES) -> Optional[str]:
+    return next((p for p in candidates if os.path.isfile(p)), None)
+
+
+def make_ssl_context() -> ssl.SSLContext:
+    """Verifying context. A python.org build for macOS ships without root certificates until its
+    "Install Certificates" script has run; then the system bundle (or certifi) is used. Verification is never switched off."""
+    ctx = ssl.create_default_context()
+    if ctx.cert_store_stats().get("x509_ca", 0) == 0:
+        cafile = pick_ca_file()
+        if cafile is None:
+            try:
+                import certifi  # type: ignore
+                cafile = certifi.where()
+            except ImportError:
+                cafile = None
+        if cafile:
+            ctx.load_verify_locations(cafile=cafile)
+    return ctx
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect, urllib.request.HTTPSHandler(context=make_ssl_context()))
 
 
 def _decode(body: bytes, headers: Headers) -> str:

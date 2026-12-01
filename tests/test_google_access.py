@@ -93,6 +93,17 @@ class LoginTests(unittest.TestCase):
             self.assertEqual(result.get("error") == "state mismatch", not ok)
 
 
+class TlsTests(unittest.TestCase):
+    def test_ca_fallback_and_context(self):
+        with tempfile.TemporaryDirectory() as d:
+            f = Path(d) / "cert.pem"
+            f.write_text("x")
+            self.assertEqual(http.pick_ca_file(("/nonexistent/a", str(f))), str(f))
+            self.assertIsNone(http.pick_ca_file(("/nonexistent/a",)))
+        ctx = http.make_ssl_context()
+        self.assertEqual(ctx.verify_mode, __import__("ssl").CERT_REQUIRED)  # verification is never switched off
+
+
 class Ga4Tests(unittest.TestCase):
     def test_norm_property_and_path(self):
         self.assertEqual(ga4.norm_property("123"), "properties/123")

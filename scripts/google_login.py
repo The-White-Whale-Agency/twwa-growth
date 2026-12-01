@@ -113,7 +113,11 @@ def exchange_code(client: Dict[str, str], code: str, verifier: str, redirect_uri
     body = urllib.parse.urlencode({"grant_type": "authorization_code", "code": code, "code_verifier": verifier,
                                    "redirect_uri": redirect_uri, "client_id": client["client_id"],
                                    "client_secret": client["client_secret"]}).encode("ascii")
-    r = http.fetch(TOKEN_URL, method="POST", data=body, headers={"Content-Type": "application/x-www-form-urlencoded"}, follow_redirects=False)
+    try:
+        r = http.fetch(TOKEN_URL, method="POST", data=body, headers={"Content-Type": "application/x-www-form-urlencoded"}, follow_redirects=False)
+    except http.FetchError as ex:
+        raise RuntimeError("Could not reach Google to finish the sign-in (%s). Check the connection; on a Mac with python.org Python run "
+                           "'Install Certificates.command' once." % ex)
     try:
         data = r.json() or {}
     except ValueError:
