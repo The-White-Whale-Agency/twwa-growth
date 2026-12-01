@@ -65,4 +65,4 @@ Weekly routines and CI cannot do a browser sign-in. Use a service account from t
 
 ## Limits and honesty
 
-The login, the GA4 snapshot and the discovery were written from Google's documentation and tested with fixtures; they have not run against a real property yet. The first real run is the verification: until `ga4.py snapshot` has succeeded once on a client, treat the adapter as unverified, like the provider adapters in `DECISIONS.md`.
+Verified live (2026-12-01, one agency site): sign-in, `inventory`, `discover --write`, `gsc.py snapshot`, `ga4.py snapshot` and the GA4 detectors on real data. Not yet verified: the Google Analytics MCP running inside an installed plugin, a service-account login, and the GitHub Actions weekly run. Treat those as unverified until their first successful run, like the provider adapters in `DECISIONS.md`.
