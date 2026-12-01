@@ -6,6 +6,7 @@ The plugin works alone. When one of these is installed, it does a step better; o
 |---|---|---|
 | Manual SERP, map-pack and AI observations | a browser tool (chrome-devtools MCP, Claude in Chrome) with geolocation set to the town | the operator's browser, procedure in `skills/twwa-serp-teardown/references/method.md` |
 | Lab vitals | chrome-devtools `performance_*` / `lighthouse_audit` | `psi.py` (keyless at low volume) |
+| Search Console and GA4 | official Google Analytics MCP (`analytics-mcp`, `.mcp.json`) for interactive GA4 questions | `ga4.py`, `gsc.py` after `google_login.py login` (see `references/google-access.md`) |
 | Vercel analytics and deployments | Vercel MCP `aggregate_pageviews`, `count_events`, `list_deployments`, `get_runtime_errors` | `vercel_analytics.py` (deployments via token; analytics imported) |
 | Pull requests | GitHub MCP `create_pull_request` | `gh pr create` printed for the operator |
 | Research: press, roundups, memberships | Exa search | WebSearch / WebFetch |

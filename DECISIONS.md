@@ -39,6 +39,7 @@ Two kinds of entries: decisions the agency owner has made, and defaults the buil
 
 - **Gates are scripts.** Skills explain; scripts decide with exit codes.
 - **No hooks, no `allowed-tools` in skills.** Scheduled runs stop to ask when a skill declares either, and hooks fail open. Enforcement lives in the scripts.
+- **Google data: one agency login, official MCP for exploration, scripts for the weekly run.** Clients keep ownership and add the agency Google account (Search Console user, GA4 Viewer); a service account does the same for unattended runs. Prefer the official Google Analytics MCP over own GA code for interactive questions; the scripts exist because a scheduled run needs a snapshot, not a conversation. Read-only scopes only; the MCP runs without `--allow-write`.
 - **Python standard library only.** No install step; Google service-account signing uses the `openssl` binary.
 - **Thresholds are heuristics.** Gate and teardown numbers come from the research dossier, are stored in `config.thresholds`, and are meant to be tuned from the learning log. Google publishes no numeric thresholds for page similarity or uniqueness.
 - **Adapters built from documentation are marked.** A provider adapter counts as live-verified only after its first successful real call.

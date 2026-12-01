@@ -202,10 +202,19 @@
       "position_drop": 3,
       "crawled_not_indexed_share": 0.2
     },
+    "ga4": {
+      "min_page_sessions": 30,
+      "low_engagement_rate": 0.3,
+      "tracking_gap_ratio": 0.5,
+      "tracking_gap_min_clicks": 100
+    },
     "overrides": []
   },
   "connectors": {
     "gsc": {
+      "property": null
+    },
+    "ga4": {
       "property": null
     },
     "bing": {

@@ -1,0 +1,58 @@
+# Google access: Search Console and GA4
+
+One agency Google login sees every client that has added it as a user. The client keeps the data and the ownership; the agency is a guest with read access. Nothing here needs the client's password or a login on the client's computer.
+
+## What you get
+
+| Source | Tool | Used for |
+|---|---|---|
+| Search Console | `gsc.py snapshot` | queries, pages, positions, index status, sitemaps |
+| GA4 | `ga4.py snapshot` | organic landing pages with sessions, engagement and key events, channel mix, key events by name |
+| Both | `opportunities.py detect` | striking-distance queries, CTR outliers, cannibalisation (GSC) and money pages without enquiries, low engagement, missing key events, GSC vs GA4 gap (GA4) |
+| GA4, interactive | official Google Analytics MCP (`analytics-mcp`, shipped in `.mcp.json`) | free questions to the property: `get_account_summaries`, `run_report`, `run_realtime_report`, `run_funnel_report`, `run_conversions_report`, custom dimensions and metrics. Read only (no `--allow-write`) |
+
+The scripts feed measurement and the weekly run (they work unattended and write snapshots); the MCP is for exploring a property by hand ("which landing pages bring calls, split by device"). Both read the same login file.
+
+## One-time agency setup
+
+`python3 scripts/google_login.py setup` prints the steps. Short version: one Google Cloud project owned by the agency with the Search Console API, Analytics Data API and Analytics Admin API enabled; an OAuth consent screen set to "In production" (a screen in "Testing" expires the login every 7 days); an OAuth client of type Desktop app. Then:
+
+```
+python3 scripts/google_login.py login --client-json ~/.config/twwa-growth/client_secret.json
+python3 scripts/google_login.py status
+python3 scripts/google_connect.py inventory
+```
+
+The login file is `~/.config/twwa-growth/google-credentials.json` (mode 600, override with `TWWA_GOOGLE_CREDENTIALS`). It is a standard authorized-user file, which is why the Google Analytics MCP can use it unchanged. It never lives in a repository. Scopes are `webmasters.readonly` and `analytics.readonly`; the plugin cannot change anything in Google through them.
+
+## Per client (client side, once)
+
+1. Search Console: Settings, Users and permissions, Add user. The agency Google account, permission "Full" (or "Restricted", enough for reading; URL inspection needs Full).
+2. GA4: Admin, Property access management, add the agency Google account as "Viewer". Account-level access covers every property below it.
+
+When the client is not in Search Console or GA4 at all, they create the property under their own Google account first and then add the agency; the plugin never creates a property in the agency's name. In a client repo:
+
+```
+python3 scripts/google_connect.py discover --write
+python3 scripts/gsc.py snapshot
+python3 scripts/ga4.py snapshot
+python3 scripts/opportunities.py detect
+```
+
+`discover` matches `config.site.url` to the Search Console property (a domain property wins over a URL-prefix one) and to the GA4 property that has a web stream on that host, and writes `connectors.gsc.property` and `connectors.ga4.property`. If a client is not found, the output names the access to request. An ambiguous match is never written.
+
+## Unattended runs
+
+Weekly routines and CI cannot do a browser sign-in. Use a service account from the same Cloud project: create it, add its e-mail to the client's Search Console property and GA4 property exactly like a person, store the key JSON as the secret `GOOGLE_APPLICATION_CREDENTIALS_JSON` (the weekly template already reads it). Service-account logins do not expire. The same key works for `gsc.py` and `ga4.py`; the MCP needs it as `GOOGLE_APPLICATION_CREDENTIALS` too.
+
+## Reading the numbers
+
+- Search Console lags 2 to 3 days; both snapshots use the same window ending 3 days before today.
+- GA4 counts fewer visits than Search Console counts clicks whenever visitors decline consent (usual in Germany). `tracking_gap` reports that gap as information, never as a task; read GA4 as direction, Search Console as demand.
+- GA4 can hide small groups (`data_flags.thresholded`) and fold rare rows into "(other)" (`data_flags.other_row`). Both flags are in the snapshot; a flagged number is a floor, not an exact count.
+- Key events exist only when someone set them up. A property with zero key events produces a `tracking_fix` finding first: nothing else GA4 says about conversions is meaningful until it is fixed.
+- Money pages are `config.site.money_pages`. Only those are checked for "visits without an enquiry"; blog and info pages are not expected to convert.
+
+## Limits and honesty
+
+The login, the GA4 snapshot and the discovery were written from Google's documentation and tested with fixtures; they have not run against a real property yet. The first real run is the verification: until `ga4.py snapshot` has succeeded once on a client, treat the adapter as unverified, like the provider adapters in `DECISIONS.md`.

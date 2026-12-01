@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- One Google login for Search Console and GA4 (`google_login.py`: loopback sign-in with PKCE, read-only scopes, login file outside every repository, shared with the Google Analytics MCP). Service accounts still work for unattended runs.
+- GA4 connector `ga4.py` (properties, web streams, reports, normalised snapshot with data-quality flags) and `google_connect.py` (`inventory` across all clients, `discover --write` per client).
+- Official Google Analytics MCP shipped in `.mcp.json`, pinned to `analytics-mcp@1.1.0`, read only.
+- `opportunities.py` joins GA4 with Search Console: missing key events, money pages with visits but no enquiry, low engagement, and the Search Console vs GA4 gap as information.
+- `references/google-access.md`; onboarding and measurement skills updated. 20 new tests (74 in total). Not yet run against a real property.
+
 ## 0.1.0 (2026-11-17)
 
 First version.

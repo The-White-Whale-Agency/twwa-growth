@@ -17,7 +17,7 @@ The per-client state lives in `.twwa-growth/` in the client repo root (override 
 | `actions.jsonl` | append-only events; current state = fold of events | `twwa_actions.py` |
 | `approvals/<id>.json` | `{action_id, records: [{role, by, at, channel, evidence, content_hash, git_head, preview_url, artifacts}]}` | `twwa_actions.py approve` |
 | `drafts/<id>/` | Markdown drafts with provenance markers | writer agent |
-| `snapshots/<yyyy-mm-dd>/<source>.json` | normalised data pulls: `gsc`, `bing`, `gbp`, `psi`, `vercel`, `site`, `regression-baseline`, `regression`, `form-probe`, `keyword-volume`, `grid`, `ai-panel`, `leads` | each connector |
+| `snapshots/<yyyy-mm-dd>/<source>.json` | normalised data pulls: `gsc`, `ga4`, `bing`, `gbp`, `psi`, `vercel`, `site`, `regression-baseline`, `regression`, `form-probe`, `keyword-volume`, `grid`, `ai-panel`, `leads` | each connector |
 | `reports/`, `proposals/` | German Markdown for the owner | report, propose `--as-proposal` |
 | `leads.jsonl`, `spend.jsonl` | lead records without personal data; paid-API ledger | leads, spend |
 | `out/` | exports and approval packets; git-ignored; the only place for HTML | packet, report |
@@ -60,6 +60,7 @@ Tier-guard compatibility (`twwa_state.py doctor`, exit 1 on a violation): no `.h
 | `thresholds.regression.*` | performance 90, CLS 0.05, LCP 2500 ms | regression guard |
 | `thresholds.measure.*`, `thresholds.alerts.*` | GSC lag 3 days, 50 and 100 impressions; position drop 3, crawled-not-indexed 20% | measurement |
 | `thresholds.overrides` | `[]` | every changed threshold with `{key, from, to, reason, by, on}` |
-| `connectors.*` | GSC property, Bing site, GBP location, PSI strategy, Vercel ids, IndexNow key file and endpoint | |
+| `thresholds.ga4.*` | 30 organic sessions per page, engagement rate below 0.3, GA4 below 0.5 of Search Console clicks (from 100 clicks) | opportunities |
+| `connectors.*` | GSC and GA4 property, Bing site, GBP location, PSI strategy, Vercel ids, IndexNow key file and endpoint | |
 
 There are no pricing or packaging keys; `twwa_state.py validate` rejects them.

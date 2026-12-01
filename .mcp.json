@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "analytics-mcp": {
+      "command": "uvx",
+      "args": ["analytics-mcp@1.1.0"],
+      "env": {
+        "GOOGLE_APPLICATION_CREDENTIALS": "${HOME}/.config/twwa-growth/google-credentials.json"
+      }
+    }
+  }
+}

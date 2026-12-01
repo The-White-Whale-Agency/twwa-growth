@@ -127,10 +127,12 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "regression": {"performance_min": 90, "cls_max": 0.05, "lcp_max_ms": 2500},
         "measure": {"gsc_lag_days": 3, "min_row_impressions": 50, "min_verdict_impressions": 100},
         "alerts": {"position_drop": 3, "crawled_not_indexed_share": 0.2},
+        "ga4": {"min_page_sessions": 30, "low_engagement_rate": 0.3, "tracking_gap_ratio": 0.5, "tracking_gap_min_clicks": 100},
         "overrides": [],
     },
     "connectors": {
         "gsc": {"property": None},
+        "ga4": {"property": None},
         "bing": {"site_url": None},
         "gbp": {"location": None},
         "psi": {"strategy": "mobile"},

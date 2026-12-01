@@ -1,8 +1,10 @@
 """Google access tokens without third-party packages.
 
 Order: ``GOOGLE_ACCESS_TOKEN``; else ``GOOGLE_APPLICATION_CREDENTIALS`` (authorized-user file with a
-refresh token, or a service-account key signed with the ``openssl`` binary); else
-``gcloud auth print-access-token`` when gcloud is installed. Raises ``NoCredentials`` with setup text.
+refresh token, or a service-account key signed with the ``openssl`` binary); else the operator login written by
+``google_login.py`` (``~/.config/twwa-growth/google-credentials.json``, override ``TWWA_GOOGLE_CREDENTIALS``);
+else ``gcloud auth print-access-token`` when gcloud is installed. Raises ``NoCredentials`` with setup text.
+The login file is a standard authorized-user file, so the official Google Analytics MCP reads the same login.
 Tokens are never printed or written into a repository.
 """
 from __future__ import annotations
@@ -23,12 +25,25 @@ TOKEN_URL = "https://oauth2.googleapis.com/token"
 _CACHE: Dict[Tuple[str, ...], Tuple[str, float]] = {}
 
 SETUP_TEXT = """No Google credentials found. Options (pick one):
-  1. GOOGLE_ACCESS_TOKEN=<short-lived token> for a one-off run.
-  2. GOOGLE_APPLICATION_CREDENTIALS=<path outside the repo> pointing to
+  1. Recommended: python3 scripts/google_login.py setup  (one-time Cloud project), then
+     python3 scripts/google_login.py login --client-json <client_secret.json>
+  2. GOOGLE_ACCESS_TOKEN=<short-lived token> for a one-off run.
+  3. GOOGLE_APPLICATION_CREDENTIALS=<path outside the repo> pointing to
      - an authorized-user JSON (client_id, client_secret, refresh_token), or
-     - a service-account key JSON whose e-mail is added as a user to the Search Console property.
-  3. Install gcloud and run: gcloud auth application-default login --scopes=<scopes>
+     - a service-account key JSON whose e-mail is added as a user to the Search Console and GA4 properties.
+  4. Install gcloud and run: gcloud auth application-default login --scopes=<scopes>
 Without credentials the step reports "nicht geprüft" and continues."""
+
+# One login for Search Console and GA4 (read only); google_login.py requests exactly these.
+LOGIN_SCOPES = (
+    "https://www.googleapis.com/auth/webmasters.readonly",
+    "https://www.googleapis.com/auth/analytics.readonly",
+)
+
+
+def default_credentials_path() -> str:
+    """Where google_login.py stores the operator login (outside every repository)."""
+    return os.path.expanduser(os.environ.get("TWWA_GOOGLE_CREDENTIALS") or "~/.config/twwa-growth/google-credentials.json")
 
 
 class NoCredentials(Exception):
@@ -64,6 +79,14 @@ def _token_request(fields: Dict[str, str]) -> Tuple[str, float]:
     body = urllib.parse.urlencode(fields).encode("ascii")
     r = http.fetch(TOKEN_URL, method="POST", data=body, headers={"Content-Type": "application/x-www-form-urlencoded"}, follow_redirects=False)
     if r.status != 200:
+        try:
+            err = (r.json() or {}).get("error")
+        except ValueError:
+            err = None
+        if err == "invalid_grant":
+            raise NoCredentials("The Google login has expired or was revoked (invalid_grant). Sign in again: "
+                                "python3 scripts/google_login.py login --client-json <client_secret.json>. "
+                                "A consent screen in status 'Testing' expires logins after 7 days; publish it ('In production').")
         raise NoCredentials("Google token endpoint answered %s; check the credentials file (contents not shown)." % r.status)
     data = r.json()
     return data["access_token"], time.time() + float(data.get("expires_in", 3600)) - 60
@@ -101,7 +124,7 @@ def access_token(scopes: Sequence[str], token_file: Optional[str] = None) -> str
     env_tok = os.environ.get("GOOGLE_ACCESS_TOKEN")
     if env_tok:
         return env_tok.strip()
-    for path in (os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"), token_file):
+    for path in (os.environ.get("GOOGLE_APPLICATION_CREDENTIALS"), token_file, default_credentials_path()):
         if path and os.path.isfile(os.path.expanduser(path)):
             tok, exp = _from_file(os.path.expanduser(path), scopes)
             _CACHE[key] = (tok, exp)

@@ -13,12 +13,12 @@ If `${CLAUDE_PLUGIN_ROOT}` is empty, the plugin root is two directories above th
 2. Fill `.twwa-growth/business.json` from the repo (site data, schema, Impressum) and the live Impressum. Every unknown stays `null`; nothing unknown is ever written into copy, schema or reports. Load `../../references/state-and-config.md` for the fields.
 3. Tier: `twwa_state.py scope`. Unknown tier is treated as premium with a finding for TWWA.
 4. Connectors, in this order, each with its fallback:
-   - Search Console: add the property to the Google user or service account; `gsc.py sites`; else CSV export.
+   - Google (Search Console and GA4): once per agency `google_login.py setup` and `login`; per client the owner adds the agency Google account (Search Console user, GA4 Viewer; steps in `../../references/google-access.md`), then `google_connect.py discover --write`. No access yet: ask the owner in German; Search Console falls back to a CSV export, GA4 stays "nicht geprüft".
    - Bing Webmaster: import the site from Search Console, set `BING_WEBMASTER_API_KEY`, `bing_wmt.py sitemap --feed <sitemap> --execute`.
    - IndexNow: `indexnow.py key --write` (key file in `public/`, ships with the next deploy).
    - Business Profile: `gbp.py locations`; set `business.gbp.location`; else `gbp.py template`. API access steps: skill `twwa-gbp` reference `gbp-api-setup.md`.
    - Vercel: `VERCEL_TOKEN` plus project and team id in config; analytics via MCP export.
    - Data providers: `providers.py list`; set `spend.monthly_cap_usd` only when the owner agreed.
-5. Baselines: `gsc.py snapshot`, `gbp.py snapshot`, `regression_guard.py baseline`, `ai_panel.py generate --write`.
+5. Baselines: `gsc.py snapshot`, `ga4.py snapshot`, `gbp.py snapshot`, `regression_guard.py baseline`, `ai_panel.py generate --write`.
 6. Owner questions (German) into the repo's `clients-questions/`: missing facts, service area with drive times and jobs per town, prices if they want them shown, memberships and partner programmes, consent wording sign-off. Mention the monthly project report format (`templates/de/projekt-kurzbericht.md`).
 7. Then run mode `check` and hand over what is set up, what is missing, and who must act.

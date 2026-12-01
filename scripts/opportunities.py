@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Opportunity detection from the client's own data: striking-distance queries, CTR outliers, uncovered clusters,
-prune candidates, cannibalisation, review velocity gap, seasonal triggers, changed sources and a missing monthly
-project report. Writes snapshots/<date>/opportunities.json for plan.py."""
+prune candidates, cannibalisation, GA4 findings (missing key events, money pages without conversions, low
+engagement, Search Console vs GA4 gap), review velocity gap, seasonal triggers, changed sources and a missing
+monthly project report. Writes snapshots/<date>/opportunities.json for plan.py."""
 from __future__ import annotations
 
 import os
 import sys
 from pathlib import Path
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
@@ -45,6 +46,36 @@ def cannibalisation(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return out
 
 
+def ga4_items(cfg: Dict[str, Any], gsc: Optional[Dict[str, Any]], ga: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """GA4 detectors (pure): missing key events, money pages with organic visits but no key event, pages that lose
+    visitors at once, and the gap between Search Console clicks and GA4 organic sessions (consent, broken tag)."""
+    th = (cfg.get("thresholds") or {}).get("ga4") or {}
+    min_s = th.get("min_page_sessions", 30)
+    items: List[Dict[str, Any]] = []
+    totals = ga.get("totals") or {}
+    pages = ga.get("organic_pages") or []
+    if not totals.get("key_events") and totals.get("sessions", 0) >= min_s:
+        items.append(dict(kind="no_key_events", action_type="tracking_fix", priority_group=1,
+                          reason_de="GA4 zählt keine Key Events: Formular-Absendungen und Klicks auf die Telefonnummer als Key Event einrichten, sonst bleibt jede Wirkung unsichtbar"))
+    else:
+        money = {("/" + m.strip("/")) if m.strip("/") else "/" for m in (cfg.get("site") or {}).get("money_pages") or ["/"]}
+        for pg in pages:
+            if pg["page"] in money and pg["sessions"] >= min_s and not pg["key_events"]:
+                items.append(dict(kind="traffic_no_conversion", action_type="cro_change", priority_group=3, page=pg["page"], sessions=pg["sessions"],
+                                  reason_de="%s: %d organische Besuche, aber keine Anfrage als Key Event. Anfrageweg (Formular, Telefon, Button) über dem Falz prüfen" % (pg["page"], pg["sessions"])))
+    low = [p for p in pages if p["sessions"] >= min_s and p.get("engagement_rate") is not None and p["engagement_rate"] < th.get("low_engagement_rate", 0.3)]
+    for pg in sorted(low, key=lambda p: -p["sessions"])[:5]:
+        items.append(dict(kind="low_engagement", action_type="onpage_rewrite", priority_group=3, page=pg["page"], sessions=pg["sessions"],
+                          engagement_rate=pg["engagement_rate"],
+                          reason_de="%s: nur %.0f %% der organischen Besuche bleiben aktiv. Einstieg und direkte Antwort auf die Suchabsicht prüfen" % (pg["page"], 100 * pg["engagement_rate"])))
+    clicks = sum(r.get("clicks", 0) for r in (gsc or {}).get("rows", []))
+    org = (ga.get("organic") or {}).get("sessions", 0)
+    if gsc and clicks >= th.get("tracking_gap_min_clicks", 100) and org < clicks * th.get("tracking_gap_ratio", 0.5):
+        items.append(dict(kind="tracking_gap", action_type=None, priority_group=6, clicks=clicks, sessions=org,
+                          reason_de="GA4 sieht %d organische Sitzungen bei %d Klicks in der Search Console: meist fehlende Einwilligung, selten ein defektes Tag. GA4-Zahlen nur als Richtung lesen, Tag und Einwilligungsmodus prüfen" % (org, clicks)))
+    return items
+
+
 def detect(state: Path) -> Dict[str, Any]:
     cfg, b = st.load_config(state), st.load_business(state) or {}
     gsc = st.load_latest_snapshot(state, "gsc")
@@ -74,6 +105,11 @@ def detect(state: Path) -> Dict[str, Any]:
             add(kind="cannibalisation", action_type="page_consolidate", priority_group=6, query=c["query"], pages=c["pages"], reason_de=c["advice_de"])
     else:
         out["not_checked"].append("gsc")
+    ga = st.load_latest_snapshot(state, "ga4")
+    if ga:
+        out["items"] += ga4_items(cfg, gsc, ga)
+    else:
+        out["not_checked"].append("ga4")
     for c in (st.load_json(state / "keywords.json", {}) or {}).get("clusters", []):
         if c.get("target") and not c.get("target_page"):
             add(kind="uncovered_cluster", action_type="new_page" if cfg.get("tier") == "scale" else "onpage_rewrite", priority_group=6,

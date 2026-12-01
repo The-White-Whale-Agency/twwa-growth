@@ -13,7 +13,7 @@ It is not an article generator. It finds out who currently wins each query and w
 - **Shipping with gates.** Branch, Vercel preview, gate scripts, approval bound to the exact content, merge, live verification, IndexNow ping, log entry. Every change can be rolled back with one command.
 - **Pages that carry evidence.** New pages need real demand, a real service relationship with the town, at least three local evidence items from the client's monthly project reports, and must pass a town-swap test, a similarity cap and a publishing ramp. Every factual sentence traces to a project record or a dated source.
 - **Google Business Profile.** Reads information, performance, reviews, posts and media for every profile the agency manages; writes review replies, posts and info edits only after approval.
-- **Measurement.** Search Console, Bing Webmaster, Vercel Web Analytics, lead records without personal data, a local rank grid and a multi-run AI prompt panel. Each action gets a verdict at the end of its window, including "too early to tell".
+- **Measurement.** Search Console, GA4, Bing Webmaster, Vercel Web Analytics, lead records without personal data, a local rank grid and a multi-run AI prompt panel. Each action gets a verdict at the end of its window, including "too early to tell".
 - **Monitors.** Weekly self-crawl, rank and grid tracking, AI-answer tracking, crawler logs (which bot fetched which URL, time to first crawl), competitor change detection, regression guard.
 - **A one-page monthly report** in German that starts with qualified enquiries and compares them with what the same number would cost on a lead portal.
 - **A free check for prospects** on any public URL, without repository access or credentials.
@@ -94,7 +94,8 @@ Everything works without credentials in a reduced form: what could not be measur
 
 | Source | What it adds | Setup |
 |---|---|---|
-| Google Search Console | queries, positions, index status | OAuth or a service account added to the property |
+| Google Search Console | queries, positions, index status | one agency Google login (`google_login.py`) added as user on the client property, or a service account |
+| Google Analytics 4 | organic landing pages, engagement, key events, channel mix; the official Google Analytics MCP for open questions | same login, added as Viewer on the property. `google_connect.py discover --write` finds both properties. Steps in `references/google-access.md` |
 | Bing Webmaster Tools | Bing queries, index status, backlinks, sitemap and URL submission | API key; import the site from Search Console |
 | Google Business Profile API | profile data, performance, reviews, posts; approved writes | Basic API Access application, then OAuth. Steps in `skills/twwa-gbp/references/` |
 | PageSpeed Insights, CrUX | lab and field vitals | optional API key |
