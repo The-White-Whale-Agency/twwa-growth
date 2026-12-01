@@ -55,6 +55,14 @@ Weekly routines and CI cannot do a browser sign-in. Use a service account from t
 - Key events exist only when someone set them up. A property with zero key events produces a `tracking_fix` finding first: nothing else GA4 says about conversions is meaningful until it is fixed.
 - Money pages are `config.site.money_pages`. Only those are checked for "visits without an enquiry"; blog and info pages are not expected to convert.
 
+## Legal and privacy notes
+
+- Access rests on the client's permission: the client adds the agency's Google account, and can remove it at any time. Do not use a login the client did not grant.
+- Reading a client's Search Console and GA4 for the client is processing on the client's behalf: have the processing agreement (Art. 28 DSGVO) in place first. GA4 itself needs the client's consent banner and settings; the plugin does not install or change tracking.
+- Snapshots hold aggregates (pages, queries, counts), no user-level data, and live in the client's private repository.
+- Keep the OAuth client JSON and the login file out of every repository and out of chat. The `.gitignore` of this repository blocks the common names. A Desktop client secret is not confidential by Google's own definition, but treat it as private anyway.
+- The official Google Analytics MCP is Apache-2.0 software by Google, run from PyPI and not redistributed here. This is a description, not legal advice.
+
 ## Limits and honesty
 
 The login, the GA4 snapshot and the discovery were written from Google's documentation and tested with fixtures; they have not run against a real property yet. The first real run is the verification: until `ga4.py snapshot` has succeeded once on a client, treat the adapter as unverified, like the provider adapters in `DECISIONS.md`.

@@ -150,6 +150,13 @@ Version 0.1.0. All scripts run without credentials (reduced, honest output) and 
 
 Method and thresholds rest on public research by Whitespark, Sterling Sky, BrightLocal, Grow and Convert, SparkToro, Ahrefs and others, listed with dates in [`docs/research/sources.md`](docs/research/sources.md). Some checks restate ideas from open-source skills, none copied: [claude-seo](https://github.com/AgriciDaniel/claude-seo) (MIT), the `seo-growth` skill by AI Builder Club (MIT), [marketing-skills](https://github.com/kostja94/marketing-skills) (MIT), `unslop` by Damir Sokolovsky (CC BY 4.0) and `unlazy` (MIT). See [`docs/inventory/`](docs/inventory/capability-map.md).
 
+## Third-party services and licences
+
+- **Google Analytics MCP.** `.mcp.json` starts Google's official [`analytics-mcp`](https://github.com/googleanalytics/google-analytics-mcp) (Apache-2.0), pinned to one version and read only. It is not copied into this repository; `uvx` downloads it from PyPI on first start. The plugin works without it.
+- **Google APIs.** Search Console and GA4 are read with the user's own Google login and read-only scopes, through an OAuth client that each operator creates in their own Google Cloud project. No client secret, token or key ships with the plugin (`.gitignore` blocks the usual file names). Use is subject to the Google APIs Terms of Service and the API Services User Data Policy.
+- **Client data.** The agency reads a client's Search Console and GA4 only after the client added the agency's Google account, and stores only aggregates (no personal data) in the client's own repository. A processing agreement (Auftragsverarbeitung, Art. 28 DSGVO) with the client is the agency's responsibility; so is the client's consent setup for GA4. See [`references/google-access.md`](references/google-access.md). This is a description, not legal advice.
+- Google, Google Analytics, Search Console and Google Business Profile are trademarks of Google LLC. This project is not affiliated with or endorsed by Google.
+
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
