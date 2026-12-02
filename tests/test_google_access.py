@@ -9,6 +9,7 @@ import json
 import os
 import shutil
 import stat
+import sys
 import tempfile
 import threading
 import time
@@ -22,6 +23,7 @@ from unittest import mock
 import twwa_testutil as tu  # noqa: F401  (puts scripts/ on sys.path)
 
 import ga4
+import ga4_mcp
 import google_connect
 import google_login
 import opportunities
@@ -91,6 +93,71 @@ class LoginTests(unittest.TestCase):
                 srv.server_close()
             self.assertEqual(result.get("code"), "abc" if ok else None)
             self.assertEqual(result.get("error") == "state mismatch", not ok)
+
+
+class ClientLookupTests(unittest.TestCase):
+    """`login` needs no arguments: the OAuth client is found on its own."""
+
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.dir = Path(d.name)
+        self.user = self.dir / "user.json"
+        self.bundled = self.dir / "bundled.json"
+        self.env = self.dir / "env.json"
+        for patcher in (mock.patch.object(google_login, "USER_CLIENT", str(self.user)),
+                        mock.patch.object(google_login, "BUNDLED_CLIENT", str(self.bundled)),
+                        mock.patch.dict(os.environ, {}, clear=False)):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        os.environ.pop("TWWA_GOOGLE_CLIENT", None)
+
+    def _client(self, path, cid):
+        path.write_text(json.dumps({"installed": {"client_id": cid, "client_secret": "s"}}))
+
+    def test_order_argument_env_user_bundled(self):
+        self._client(self.bundled, "bundled")
+        self.assertEqual(google_login.find_client_json(), str(self.bundled))
+        self._client(self.user, "user")
+        self.assertEqual(google_login.find_client_json(), str(self.user))
+        self._client(self.env, "env")
+        os.environ["TWWA_GOOGLE_CLIENT"] = str(self.env)
+        self.assertEqual(google_login.find_client_json(), str(self.env))
+        self.assertEqual(google_login.find_client_json("/explicit.json"), "/explicit.json")
+
+    def test_nothing_found_says_where_to_put_the_file(self):
+        with self.assertRaises(ValueError) as cm:
+            google_login.find_client_json()
+        self.assertIn(str(self.user), str(cm.exception))
+        self.assertIn("setup", str(cm.exception))
+
+    def test_login_without_arguments_signs_in_with_the_found_client(self):
+        self._client(self.user, "user")
+        out = self.dir / "login.json"
+        tokens = {"refresh_token": "r", "scope": " ".join(google_auth.LOGIN_SCOPES)}
+        # run_loopback opens a real browser and talks to Google
+        with mock.patch.object(google_login, "run_loopback", return_value=tokens), \
+                mock.patch.object(sys, "argv", ["google_login.py", "login", "--out", str(out)]), \
+                contextlib.redirect_stdout(io.StringIO()):
+            self.assertEqual(google_login.main(), 0)
+        self.assertEqual(json.loads(out.read_text())["client_id"], "user")
+
+
+class McpLauncherTests(unittest.TestCase):
+    def test_login_file_is_passed_to_the_mcp(self):
+        env = ga4_mcp.mcp_env({"PATH": "x"})
+        self.assertEqual(env["GOOGLE_APPLICATION_CREDENTIALS"], google_auth.default_credentials_path())
+        self.assertEqual(env["PATH"], "x")
+
+    def test_own_credentials_win(self):
+        env = ga4_mcp.mcp_env({"GOOGLE_APPLICATION_CREDENTIALS": "/sa.json"})
+        self.assertEqual(env["GOOGLE_APPLICATION_CREDENTIALS"], "/sa.json")
+
+    def test_mcp_config_does_not_depend_on_home(self):
+        # Windows usually has no HOME variable
+        text = (Path(__file__).resolve().parents[1] / ".mcp.json").read_text()
+        self.assertNotIn("${HOME}", text)
+        self.assertIn("ga4_mcp.py", text)
 
 
 class TlsTests(unittest.TestCase):

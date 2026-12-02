@@ -1,7 +1,18 @@
 # Changelog
 
-## Unreleased
+## 0.1.1 (2026-12-02)
 
+Security review before release:
+
+- Keys and tokens are no longer forwarded when a redirect leaves the host.
+- Business Profile sign-in uses the same protected flow (PKCE, state) and writes the token file private from the start.
+- Weekly workflow: plugin pinned to a commit, secrets passed as environment variables, one service account per client.
+- Outside text (competitor pages, reviews, queries) is declared data, never instructions.
+- Google Analytics MCP dependencies are frozen by date; the token check no longer puts the token into a URL.
+- `PRIVACY.md` added.
+
+- `google_login.py login` needs no arguments: it finds the OAuth client (`TWWA_GOOGLE_CLIENT`, `~/.config/twwa-growth/client_secret.json`, or `config/oauth_client.json` in a private copy) and opens the browser.
+- The Google Analytics MCP starts through `scripts/ga4_mcp.py` (`uv run`), so it no longer depends on `HOME`, which Windows usually lacks.
 - One Google login for Search Console and GA4 (`google_login.py`: loopback sign-in with PKCE, read-only scopes, login file outside every repository, shared with the Google Analytics MCP). Service accounts still work for unattended runs.
 - GA4 connector `ga4.py` (properties, web streams, reports, normalised snapshot with data-quality flags) and `google_connect.py` (`inventory` across all clients, `discover --write` per client).
 - Official Google Analytics MCP shipped in `.mcp.json`, pinned to `analytics-mcp@1.1.0`, read only.

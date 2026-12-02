@@ -1,11 +1,8 @@
 {
   "mcpServers": {
     "analytics-mcp": {
-      "command": "uvx",
-      "args": ["analytics-mcp@1.1.0"],
-      "env": {
-        "GOOGLE_APPLICATION_CREDENTIALS": "${HOME}/.config/twwa-growth/google-credentials.json"
-      }
+      "command": "uv",
+      "args": ["run", "--no-project", "--quiet", "${CLAUDE_PLUGIN_ROOT}/scripts/ga4_mcp.py"]
     }
   }
 }

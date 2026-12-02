@@ -26,7 +26,7 @@ _CACHE: Dict[Tuple[str, ...], Tuple[str, float]] = {}
 
 SETUP_TEXT = """No Google credentials found. Options (pick one):
   1. Recommended: python3 scripts/google_login.py setup  (one-time Cloud project), then
-     python3 scripts/google_login.py login --client-json <client_secret.json>
+     python3 scripts/google_login.py login  (opens the browser)
   2. GOOGLE_ACCESS_TOKEN=<short-lived token> for a one-off run.
   3. GOOGLE_APPLICATION_CREDENTIALS=<path outside the repo> pointing to
      - an authorized-user JSON (client_id, client_secret, refresh_token), or
@@ -85,7 +85,7 @@ def _token_request(fields: Dict[str, str]) -> Tuple[str, float]:
             err = None
         if err == "invalid_grant":
             raise NoCredentials("The Google login has expired or was revoked (invalid_grant). Sign in again: "
-                                "python3 scripts/google_login.py login --client-json <client_secret.json>. "
+                                "python3 scripts/google_login.py login. "
                                 "A consent screen in status 'Testing' expires logins after 7 days; publish it ('In production').")
         raise NoCredentials("Google token endpoint answered %s; check the credentials file (contents not shown)." % r.status)
     data = r.json()

@@ -144,7 +144,7 @@ Design decisions and the defaults still open for the agency owner are in [`DECIS
 
 ## Status
 
-Version 0.1.0. All scripts run without credentials (reduced, honest output) and are covered by 54 unit tests on a fixture site. Provider adapters and the Business Profile connector are built from the vendors' documentation and are marked live-verified only after their first real call. See [`CHANGELOG.md`](CHANGELOG.md).
+Version 0.1.1. All scripts run without credentials (reduced, honest output) and are covered by 90 unit tests (no network). Provider adapters and the Business Profile connector are built from the vendors' documentation and are marked live-verified only after their first real call. See [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Credits
 
@@ -160,3 +160,7 @@ Method and thresholds rest on public research by Whitespark, Sterling Sky, Brigh
 ## License
 
 MIT. See [`LICENSE`](LICENSE).
+
+## Privacy
+
+The plugin runs on your computer; there is no server of ours. What it reads from Google and where that goes: [PRIVACY.md](PRIVACY.md).

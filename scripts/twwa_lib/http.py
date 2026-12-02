@@ -34,6 +34,18 @@ USER_AGENT = "twwa-growth/%s (+https://github.com/The-White-Whale-Agency/twwa-gr
 UA_TOKEN = "twwa-growth"
 
 
+_SECRET_HEADER = ("authorization", "cookie", "api-key", "token")
+
+
+def _without_secrets(headers: Dict[str, str]) -> Dict[str, str]:
+    return {k: v for k, v in headers.items() if not any(m in k.lower() for m in _SECRET_HEADER)}
+
+
+def _origin(url: str) -> Tuple[str, str, Optional[int]]:
+    u = urllib.parse.urlsplit(url)
+    return u.scheme, u.hostname or "", u.port or {"http": 80, "https": 443}.get(u.scheme)
+
+
 class FetchError(Exception):
     """Network failure, refused address or size overflow."""
 
@@ -252,6 +264,8 @@ def fetch(url: str, method: str = "GET", headers: Optional[Dict[str, str]] = Non
             nxt = urllib.parse.urljoin(cur, loc)
             if nxt in [u for _, u in history]:
                 return Response(status, hdrs, _decode(body, hdrs), cur, history + [(status, nxt)], body, time.time() - t0)
+            if _origin(nxt) != _origin(cur):
+                h = _without_secrets(h)  # keys and tokens belong to the host they were meant for
             cur = nxt
             if status == 303:
                 method, data = "GET", None

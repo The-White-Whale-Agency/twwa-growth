@@ -32,6 +32,11 @@ TOKEN_URL = google_auth.TOKEN_URL
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
 
+# Where `login` looks for the OAuth client when --client-json is not given. The bundled file is for private
+# distribution only: Google's API terms do not allow developer credentials in open source projects.
+USER_CLIENT = os.path.expanduser("~/.config/twwa-growth/client_secret.json")
+BUNDLED_CLIENT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "oauth_client.json")
+
 SETUP = """One-time setup (agency side, about 10 minutes, free):
 
 1. console.cloud.google.com: create a project (any name, e.g. "twwa-growth"). It belongs to the agency, not to a client.
@@ -47,7 +52,8 @@ SETUP = """One-time setup (agency side, about 10 minutes, free):
    The scopes are read only (webmasters.readonly, analytics.readonly). Add them under Data Access.
 4. Google Auth Platform > Clients > Create client > Application type "Desktop app" (not "Web application").
    Download the JSON and keep it outside every repository (e.g. ~/.config/twwa-growth/client_secret.json).
-5. python3 scripts/google_login.py login --client-json ~/.config/twwa-growth/client_secret.json
+5. python3 scripts/google_login.py login   (finds that file by itself; on Windows use `py`)
+   On every further computer: copy the file to the same place and run `login`.
 
 Per client (client side, 2 minutes, once):
 - Search Console > Settings > Users and permissions > Add user: your agency Google account, permission "Full" or "Restricted".
@@ -55,7 +61,7 @@ Per client (client side, 2 minutes, once):
   (Account-level access also covers every property below it.)
 Then: python3 scripts/google_connect.py discover --write   (inside the client repo)
 
-Unattended runs (weekly routine, CI): create a service account in the same project, add its e-mail to the
+Unattended runs (weekly routine, CI): create one service account per client in the same project, add its e-mail to that
 client's properties the same way, and point GOOGLE_APPLICATION_CREDENTIALS at its key file. The service account
 login never expires. See references/google-access.md."""
 
@@ -80,6 +86,18 @@ def read_client(path: str) -> Dict[str, str]:
         raise ValueError("This is a 'Web application' client, which needs fixed redirect addresses. In Google Auth Platform > Clients "
                          "create a new client of type 'Desktop app' and download its JSON.")
     return {"client_id": block["client_id"], "client_secret": block["client_secret"], "project_id": block.get("project_id") or ""}
+
+
+def find_client_json(explicit: Optional[str] = None) -> str:
+    """--client-json, else TWWA_GOOGLE_CLIENT, else the user's config folder, else the bundled client."""
+    named = explicit or os.environ.get("TWWA_GOOGLE_CLIENT")
+    if named:
+        return named
+    for path in (USER_CLIENT, BUNDLED_CLIENT):
+        if os.path.isfile(path):
+            return path
+    raise ValueError("No OAuth client found. Put the Desktop app client JSON at %s (once per computer), then run "
+                     "login again. No client yet: run `google_login.py setup`." % USER_CLIENT)
 
 
 def auth_url(client_id: str, redirect_uri: str, challenge: str, state: str, scopes: Tuple[str, ...] = google_auth.LOGIN_SCOPES) -> str:
@@ -158,17 +176,18 @@ def _make_handler(result: Dict[str, str], expected_state: str, done: threading.E
     return Handler
 
 
-def run_loopback(client: Dict[str, str], open_browser: bool, timeout: int = 300) -> Dict[str, Any]:
+def run_loopback(client: Dict[str, str], open_browser: bool, timeout: int = 300,
+                 scopes: Tuple[str, ...] = google_auth.LOGIN_SCOPES) -> Dict[str, Any]:
     verifier, challenge = pkce_pair()
     state = secrets.token_urlsafe(24)
     result: Dict[str, str] = {}
     done = threading.Event()
     server = HTTPServer(("127.0.0.1", 0), _make_handler(result, state, done))
     redirect = "http://127.0.0.1:%d" % server.server_address[1]
-    url = auth_url(client["client_id"], redirect, challenge, state)
+    url = auth_url(client["client_id"], redirect, challenge, state, tuple(scopes))
     t = threading.Thread(target=server.serve_forever, daemon=True)
     t.start()
-    print("Open this address in the browser and sign in with the agency Google account:\n\n  %s\n" % url, file=sys.stderr)
+    print("Open this address in the browser and sign in with your Google account:\n\n  %s\n" % url, file=sys.stderr)
     if open_browser:
         try:
             webbrowser.open(url)
@@ -194,7 +213,7 @@ def cmd_setup(args: Any) -> int:
 
 def cmd_login(args: Any) -> int:
     try:
-        client = read_client(args.client_json)
+        client = read_client(find_client_json(args.client_json))
     except (OSError, ValueError) as ex:
         cli.die(cli.EXIT_USAGE, str(ex))
     try:
@@ -226,7 +245,8 @@ def cmd_status(args: Any) -> int:
         res["error"] = str(ex)
         cli.emit(res, args, str(ex))
         return cli.EXIT_NOCREDS
-    info = http.fetch(TOKENINFO_URL + "?" + urllib.parse.urlencode({"access_token": tok}), follow_redirects=False)
+    info = http.fetch(TOKENINFO_URL, method="POST", data=urllib.parse.urlencode({"access_token": tok}).encode("ascii"),
+                      headers={"Content-Type": "application/x-www-form-urlencoded"}, follow_redirects=False)
     scopes = set(((info.json() or {}).get("scope") or "").split()) if info.ok else set()
     res.update({"usable": True, "scopes": sorted(scopes), "missing_scopes": [s for s in google_auth.LOGIN_SCOPES if scopes and s not in scopes]})
     try:
@@ -272,11 +292,12 @@ def cmd_logout(args: Any) -> int:
 
 
 def main() -> int:
-    p = cli.base_parser(__doc__, "example:\n  google_login.py login --client-json ~/.config/twwa-growth/client_secret.json")
+    p = cli.base_parser(__doc__, "example:\n  google_login.py login")
     subs = cli.add_subcommands(p)
     cli.add_sub(subs, "setup", "print the one-time Cloud project steps and the per-client access steps").set_defaults(fn=cmd_setup)
     sp = cli.add_sub(subs, "login", "browser sign-in; writes the shared login file")
-    sp.add_argument("--client-json", required=True, help="OAuth client JSON of type Desktop app")
+    sp.add_argument("--client-json", default=None,
+                    help="OAuth client JSON of type Desktop app (default: found automatically)")
     sp.add_argument("--out", default=None, help="login file (default ~/.config/twwa-growth/google-credentials.json)")
     sp.add_argument("--no-browser", action="store_true", help="only print the address")
     sp.add_argument("--timeout", type=int, default=300)

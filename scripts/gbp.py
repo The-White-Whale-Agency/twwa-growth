@@ -11,21 +11,19 @@ operator fills from the profile; `audit` and `lint` work on it the same way. Set
 from __future__ import annotations
 
 import datetime as _dt
-import http.server
 import json
 import os
 import subprocess
 import sys
-import threading
 import time
 import urllib.parse
-import webbrowser
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
-from twwa_lib import cli, connect, google_auth, http, state as st  # noqa: E402
+import google_login  # noqa: E402
+from twwa_lib import cli, connect, google_auth, state as st  # noqa: E402
 from twwa_lib.stats import median  # noqa: E402
 from twwa_lib.textde import fold_umlauts, norm_name  # noqa: E402
 
@@ -60,50 +58,14 @@ def token() -> str:
 
 
 def cmd_auth(args: Any) -> int:
-    sec = st.load_json(args.client_secrets) or {}
-    c = sec.get("installed") or sec.get("web") or {}
-    if not c.get("client_id"):
-        cli.die(cli.EXIT_USAGE, "client secrets JSON must contain installed.client_id (OAuth client type: Desktop app)")
-    box: Dict[str, str] = {}
-
-    class H(http.server.BaseHTTPRequestHandler):
-        def do_GET(self) -> None:  # noqa: N802
-            q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
-            box["code"] = (q.get("code") or [""])[0]
-            self.send_response(200)
-            self.end_headers()
-            self.wfile.write("twwa-growth: Anmeldung abgeschlossen. Fenster schließen.".encode("utf-8"))
-
-        def log_message(self, *a: Any) -> None:
-            pass
-
-    srv = http.server.HTTPServer(("127.0.0.1", 0), H)
-    redirect = "http://127.0.0.1:%d/" % srv.server_port
-    url = "https://accounts.google.com/o/oauth2/v2/auth?" + urllib.parse.urlencode({
-        "client_id": c["client_id"], "redirect_uri": redirect, "response_type": "code", "scope": " ".join(SCOPE),
-        "access_type": "offline", "prompt": "consent"})
-    print("Open this URL and sign in with the Google user that owns or manages the profiles:\n" + url, file=sys.stderr)
     try:
-        webbrowser.open(url)
-    except Exception:
-        pass
-    t = threading.Thread(target=srv.handle_request)
-    t.start()
-    t.join(timeout=300)
-    if not box.get("code"):
-        cli.die(cli.EXIT_USAGE, "No authorization code received within 5 minutes.")
-    body = urllib.parse.urlencode({"code": box["code"], "client_id": c["client_id"], "client_secret": c.get("client_secret", ""),
-                                   "redirect_uri": redirect, "grant_type": "authorization_code"}).encode()
-    r = http.fetch("https://oauth2.googleapis.com/token", method="POST", data=body,
-                   headers={"Content-Type": "application/x-www-form-urlencoded"})
-    tok = json.loads(r.text or "{}")
-    if not tok.get("refresh_token"):
-        cli.die(cli.EXIT_REMOTE, "Token exchange failed: %s" % r.text[:300])
-    os.makedirs(os.path.dirname(TOKEN_FILE), exist_ok=True)
-    with open(TOKEN_FILE, "w") as fh:
-        json.dump({"type": "authorized_user", "client_id": c["client_id"], "client_secret": c.get("client_secret", ""),
-                   "refresh_token": tok["refresh_token"]}, fh)
-    os.chmod(TOKEN_FILE, 0o600)
+        client = google_login.read_client(google_login.find_client_json(args.client_secrets))
+        tokens = google_login.run_loopback(client, open_browser=True, scopes=tuple(SCOPE))
+    except (OSError, ValueError) as ex:
+        cli.die(cli.EXIT_USAGE, str(ex))
+    except RuntimeError as ex:
+        cli.die(cli.EXIT_REMOTE, str(ex))
+    google_login.write_credentials(TOKEN_FILE, google_login.credentials_blob(client, tokens["refresh_token"]))
     cli.emit({"token_file": TOKEN_FILE}, args, "Refresh token stored at %s (mode 600, outside every repo)." % TOKEN_FILE)
     return cli.EXIT_OK
 
@@ -544,7 +506,7 @@ def main() -> int:
     p = cli.base_parser(__doc__, "example:\n  gbp.py snapshot\n  gbp.py reply --action 2026-11-a07 --account accounts/1 --location locations/2 --review-id X --text-file drafts/2026-11-a07/reply.txt --execute")
     subs = cli.add_subcommands(p)
     sp = cli.add_sub(subs, "auth", "OAuth installed-app flow; stores the refresh token outside every repo")
-    sp.add_argument("--client-secrets", required=True)
+    sp.add_argument("--client-secrets", help="OAuth client JSON (default: found like google_login.py)")
     sp.set_defaults(fn=cmd_auth)
     cli.add_sub(subs, "accounts", "accessible accounts").set_defaults(fn=cmd_accounts)
     cli.add_sub(subs, "locations", "all accessible locations (TWWA's and clients')").set_defaults(fn=cmd_locations)
