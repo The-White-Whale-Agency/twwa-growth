@@ -103,10 +103,8 @@ class ClientLookupTests(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.dir = Path(d.name)
         self.user = self.dir / "user.json"
-        self.bundled = self.dir / "bundled.json"
         self.env = self.dir / "env.json"
         for patcher in (mock.patch.object(google_login, "USER_CLIENT", str(self.user)),
-                        mock.patch.object(google_login, "BUNDLED_CLIENT", str(self.bundled)),
                         mock.patch.dict(os.environ, {}, clear=False)):
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -115,15 +113,20 @@ class ClientLookupTests(unittest.TestCase):
     def _client(self, path, cid):
         path.write_text(json.dumps({"installed": {"client_id": cid, "client_secret": "s"}}))
 
-    def test_order_argument_env_user_bundled(self):
-        self._client(self.bundled, "bundled")
-        self.assertEqual(google_login.find_client_json(), str(self.bundled))
+    def test_order_argument_env_user(self):
         self._client(self.user, "user")
         self.assertEqual(google_login.find_client_json(), str(self.user))
         self._client(self.env, "env")
         os.environ["TWWA_GOOGLE_CLIENT"] = str(self.env)
         self.assertEqual(google_login.find_client_json(), str(self.env))
         self.assertEqual(google_login.find_client_json("/explicit.json"), "/explicit.json")
+
+    def test_a_client_inside_the_plugin_folder_is_ignored(self):
+        # the plugin is public and ships no OAuth client, so it must not pick one up from its own folder
+        inside = os.path.join(str(Path(__file__).resolve().parents[1]), "config", "oauth_client.json")
+        with mock.patch.object(os.path, "isfile", lambda p: p == inside):
+            with self.assertRaises(ValueError):
+                google_login.find_client_json()
 
     def test_nothing_found_says_where_to_put_the_file(self):
         with self.assertRaises(ValueError) as cm:

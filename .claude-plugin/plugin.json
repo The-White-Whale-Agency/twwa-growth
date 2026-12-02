@@ -1,6 +1,6 @@
 {
   "name": "twwa-growth",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Measured local growth for German SMB sites (Astro on Vercel): SERP teardowns across Google organic, the map pack and AI answers, gated pages, approvals bound to content, revertible actions, German owner reports.",
   "author": {
     "name": "The White Whale Agency",

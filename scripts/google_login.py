@@ -32,10 +32,9 @@ TOKEN_URL = google_auth.TOKEN_URL
 REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 TOKENINFO_URL = "https://oauth2.googleapis.com/tokeninfo"
 
-# Where `login` looks for the OAuth client when --client-json is not given. The bundled file is for private
-# distribution only: Google's API terms do not allow developer credentials in open source projects.
+# Where `login` looks for the OAuth client when --client-json is not given. The plugin ships none: Google's API
+# terms do not allow developer credentials in open source projects.
 USER_CLIENT = os.path.expanduser("~/.config/twwa-growth/client_secret.json")
-BUNDLED_CLIENT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "config", "oauth_client.json")
 
 SETUP = """One-time setup (agency side, about 10 minutes, free):
 
@@ -89,13 +88,12 @@ def read_client(path: str) -> Dict[str, str]:
 
 
 def find_client_json(explicit: Optional[str] = None) -> str:
-    """--client-json, else TWWA_GOOGLE_CLIENT, else the user's config folder, else the bundled client."""
+    """--client-json, else TWWA_GOOGLE_CLIENT, else the user's config folder."""
     named = explicit or os.environ.get("TWWA_GOOGLE_CLIENT")
     if named:
         return named
-    for path in (USER_CLIENT, BUNDLED_CLIENT):
-        if os.path.isfile(path):
-            return path
+    if os.path.isfile(USER_CLIENT):
+        return USER_CLIENT
     raise ValueError("No OAuth client found. Put the Desktop app client JSON at %s (once per computer), then run "
                      "login again. No client yet: run `google_login.py setup`." % USER_CLIENT)
 

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.2 (2026-12-03)
+
+- The plugin no longer looks for an OAuth client inside its own folder (`config/oauth_client.json`). The private team copy is discontinued: on each computer put your client file at `~/.config/twwa-growth/client_secret.json` once.
+- `PRIVACY.md` rewritten: whose Google app you sign in through, what is stored and every service that receives data.
+
 ## 0.1.1 (2026-12-02)
 
 Security review before release:

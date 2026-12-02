@@ -25,9 +25,9 @@ python3 scripts/google_login.py status
 python3 scripts/google_connect.py inventory
 ```
 
-`login` needs no arguments. It takes the OAuth client from `--client-json`, else `TWWA_GOOGLE_CLIENT`, else `~/.config/twwa-growth/client_secret.json`, else `config/oauth_client.json` inside the plugin, and opens the browser. On every further computer the whole setup is: put the client file in that folder once, run `login` (Windows: `py` instead of `python3`).
+`login` needs no arguments. It takes the OAuth client from `--client-json`, else `TWWA_GOOGLE_CLIENT`, else `~/.config/twwa-growth/client_secret.json`, and opens the browser. On every further computer the whole setup is: put the client file in that folder once, run `login` (Windows: `py` instead of `python3`).
 
-The client file is not part of this repository: Google's API terms (4.b.1) say developer credentials may not be embedded in open source projects. `config/oauth_client.json` is ignored by git and meant for a private copy of the plugin handed to your own users. Google advises against committing a client to any repository, private ones included; a private copy is a deliberate trade for convenience. An unverified app is limited to 100 users and shows the "unverified app" screen.
+The client file is not part of this repository: Google's API terms (4.b.1) say developer credentials may not be embedded in open source projects. Move it between your own computers by a password manager, AirDrop or a USB stick, never through git or chat. On Windows the folder is `%USERPROFILE%\.config\twwa-growth\`. An unverified app is limited to 100 users and shows the "unverified app" screen.
 
 The login file is `~/.config/twwa-growth/google-credentials.json` (mode 600, override with `TWWA_GOOGLE_CREDENTIALS`). It is a standard authorized-user file, which is why the Google Analytics MCP can use it unchanged. It never lives in a repository. Scopes are `webmasters.readonly` and `analytics.readonly`; the plugin cannot change anything in Google through them.
 
