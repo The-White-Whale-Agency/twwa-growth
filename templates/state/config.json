@@ -217,6 +217,9 @@
       "compound_tails": ["kosten", "preis", "preise"],
       "question_words": ["wie", "was", "wo", "wann", "warum", "welche", "wer", "kosten", "preis", "how", "what", "cost"]
     },
+    "planning": {
+      "little_data_clicks_28d": 100
+    },
     "overrides": []
   },
   "connectors": {

@@ -131,6 +131,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
         "ga4": {"min_page_sessions": 30, "low_engagement_rate": 0.3, "tracking_gap_ratio": 0.5, "tracking_gap_min_clicks": 100},
         "longtail": {"min_words": 3, "max_items": 100, "compound_tails": ["kosten", "preis", "preise"],
                      "question_words": ["wie", "was", "wo", "wann", "warum", "welche", "wer", "kosten", "preis", "how", "what", "cost"]},
+        "planning": {"little_data_clicks_28d": 100},
         "overrides": [],
     },
     "connectors": {

@@ -86,11 +86,11 @@ class TeardownTests(Workspace):
 
     def test_plan_uses_teardown(self):
         self.run_teardown()
-        code, plan = self.rj("plan.py", "rank")
+        code, res = self.rj("plan.py", "candidates")
         self.assertEqual(code, 0)
-        self.assertTrue(plan["cycle"])
-        self.assertTrue(all("propose_cmd" in c for c in plan["cycle"]))
-        self.assertLessEqual(len(plan["cycle"]), 5)
+        found = [c for c in res["candidates"] if c["id"].startswith("teardown:")]
+        self.assertTrue(found)
+        self.assertIn("winnability", found[0]["facts"])
 
 
 class SafetyTests(Workspace):

@@ -11,6 +11,7 @@ from pathlib import Path
 import twwa_testutil as tu
 
 import opportunities
+import plan
 from twwa_lib import state as st
 
 
@@ -118,6 +119,82 @@ class AnchorTests(unittest.TestCase):
 
     def test_varied_anchor_texts_are_quiet(self):
         self.assertNotIn("tech.links.anchor_uniform", self.audit(["Fassade streichen", "mehr", "mehr"]))
+
+
+def gsc_snapshot(state, rows, start="2026-08-17", end="2026-11-14"):
+    st.save_json(st.snapshot_dir(state) / "gsc.json", {"source": "gsc", "rows": rows, "range": {"start": start, "end": end}})
+
+
+class Planning(unittest.TestCase):
+    """A fixture client with every earlier snapshot, finding and backlog removed."""
+
+    def setUp(self):
+        self.c = tu.TempClient()
+        self.addCleanup(self.c.cleanup)
+        shutil.rmtree(self.c.state / "snapshots", ignore_errors=True)
+        shutil.rmtree(self.c.state / "teardowns", ignore_errors=True)
+        st.save_json(self.c.state / "backlog.json", {"schema_version": 1, "items": []})
+        (self.c.state / "actions.jsonl").write_text("")
+
+    def opportunities(self, items, long_queries=()):
+        st.save_json(st.snapshot_dir(self.c.state) / "opportunities.json", {"items": items, "long_queries": list(long_queries)})
+
+    @staticmethod
+    def striking(query, **extra):
+        return dict({"kind": "striking_distance", "action_type": "page_refresh", "priority_group": 6, "query": query,
+                     "page": "https://x.example/a", "impressions": 80, "position": 11.0, "reason_de": "Position 11: %s" % query}, **extra)
+
+    def findings(self, findings):
+        st.save_json(st.snapshot_dir(self.c.state) / "site.json", {"source": "site", "findings": findings})
+
+
+class CandidateTests(Planning):
+    def test_same_kind_candidates_both_survive(self):
+        self.opportunities([self.striking("putz kosten"), self.striking("fassade streichen")])
+        ids = [c["id"] for c in plan.candidates(self.c.state)["candidates"]]
+        self.assertEqual(ids, ["opp:striking_distance:putz kosten", "opp:striking_distance:fassade streichen"])
+
+    def test_same_finding_on_two_pages_survives(self):
+        f = {"id": "tech.links.orphan", "status": "verified", "severity": "P3", "title_de": "Seite ohne Links", "action_type": "tech_fix"}
+        self.findings([dict(f, evidence={"url": "https://x.example/a"}), dict(f, evidence={"url": "https://x.example/b"})])
+        got = plan.candidates(self.c.state)["candidates"]
+        self.assertEqual(len({c["id"] for c in got}), 2)
+        self.assertEqual({c["ref"] for c in got}, {"tech.links.orphan"})
+
+    def test_empty_state_is_little_data(self):
+        res = plan.candidates(self.c.state)
+        self.assertEqual((res["mode"], res["candidates"], res["long_queries"], res["history"]), ("little_data", [], [], []))
+        self.assertEqual(res["slots"], 5)
+
+    def test_facts_without_a_ranking(self):
+        self.opportunities([self.striking("putz kosten")], long_queries=[{"query": "was kostet putz"}])
+        res = plan.candidates(self.c.state)
+        item = res["candidates"][0]
+        self.assertNotIn("priority", item)
+        self.assertEqual(item["facts"], {"impressions": 80, "position": 11.0})
+        self.assertEqual(item["queries"], ["putz kosten"])
+        self.assertEqual(res["long_queries"], [{"query": "was kostet putz"}])
+
+    def test_item_without_action_type_becomes_a_note(self):
+        self.opportunities([{"kind": "ai_control_unchecked", "action_type": None, "priority_group": 3, "reason_de": "Einstellung prüfen"}])
+        res = plan.candidates(self.c.state)
+        self.assertEqual(res["candidates"], [])
+        self.assertIn("Einstellung prüfen", res["notes"])
+
+    def test_mode_data_above_threshold(self):
+        gsc_snapshot(self.c.state, [{"query": "q", "page": "p", "clicks": 400, "impressions": 4000, "position": 5}])
+        self.assertEqual(plan.candidates(self.c.state)["mode"], "data")  # 400 clicks in 90 days = 124 per 28
+
+    def test_mode_little_data_below_threshold(self):
+        gsc_snapshot(self.c.state, [{"query": "q", "page": "p", "clicks": 17, "impressions": 468, "position": 9}])
+        self.assertEqual(plan.candidates(self.c.state)["mode"], "little_data")
+
+    def test_old_teardown_is_left_out_with_a_note(self):
+        st.save_json(self.c.state / "backlog.json", {"items": [{"key": "tech_fix:speed", "source": "teardown", "status": "open",
+                     "action_type": "tech_fix", "reason_de": "x", "queries": ["q"], "priority": 3.0}]})
+        res = plan.candidates(self.c.state)
+        self.assertEqual(res["candidates"], [])
+        self.assertTrue(any("Teardown" in n for n in res["notes"]))
 
 
 if __name__ == "__main__":
