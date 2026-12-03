@@ -9,7 +9,7 @@ It is not an article generator. It finds out who currently wins each query and w
 ## What it does
 
 - **SERP teardown.** For each target query (service and town, cost, specific need, "best ...") it observes the top three in the organic results, the map pack and the AI answers, collects why they win (page type, intent match, depth and evidence, internal links, referring domains, profile category, reviews, proximity, schema, speed, age), scores the gap against the client and says how winnable the query is.
-- **A plan of at most five actions.** Each has a hypothesis, one metric, a measurement window, control pages, the owner's effort in minutes and a risk class.
+- **A plan of at most five actions.** The model picks them for this site and niche from all candidates and argues each one against [`references/principles.md`](references/principles.md); code keeps the hard rules. Each has a hypothesis, one metric, a measurement window, control pages, the owner's effort in minutes and a risk class.
 - **Shipping with gates.** Branch, Vercel preview, gate scripts, approval bound to the exact content, merge, live verification, IndexNow ping, log entry. Every change can be rolled back with one command.
 - **Pages that carry evidence.** New pages need real demand, a real service relationship with the town, at least three local evidence items from the client's monthly project reports, and must pass a town-swap test, a similarity cap and a publishing ramp. Every factual sentence traces to a project record or a dated source.
 - **Google Business Profile.** Reads information, performance, reviews, posts and media for every profile the agency manages; writes review replies, posts and info edits only after approval.
@@ -44,7 +44,7 @@ State lives in the client repository under `.twwa-growth/`: business facts, targ
 | `/twwa-check <url or .>` | Read-only audit of a client site, or a free visibility check for a prospect |
 | `/twwa-onboard` | Creates the state folder, fills business facts, lists access to request |
 | `/twwa-serp-teardown` | Who is first to third per query and surface, why, the gap, winnability, backlog items |
-| `/twwa-plan` | Turns teardown and findings into at most five proposed actions; out-of-scope work becomes a written proposal |
+| `/twwa-plan` | Picks at most five actions from teardown, findings and own data, with reasons; out-of-scope work becomes a written proposal |
 | `/twwa-ship <action>` | Implements one approved action through preview, gates and live verification |
 | `/twwa-tech` | Astro and Vercel technical audit and fixes: canonicals, redirects, sitemap, robots, schema, links, IndexNow |
 | `/twwa-pages` | Page pipeline: brief, evidence, German draft, gates, provenance |

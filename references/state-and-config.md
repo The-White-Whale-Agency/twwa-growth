@@ -54,7 +54,9 @@ Tier-guard compatibility (`twwa_state.py doctor`, exit 1 on a violation): no `.h
 | `data.pii` | `"never"` | no personal data in state |
 | `autopilot.level` | `"off"` | `technical`, `approved` |
 | `language.client`, `language.internal` | `"de"`, `"auto"` | |
-| `caps.*` | proposals 5, table-stakes slots 2, target queries 15, AI prompts 40, runs 3, grid 7, grid keywords 10, crawl pages 25, competitor pages 8, page cooldown 14 days | |
+| `checks.search_ai_control` | `unknown`; `included` or `excluded` after looking in Search Console settings | |
+| `thresholds.longtail`, `thresholds.planning` | long query = 3+ words or a question word; below 100 clicks per 28 days planning runs in `little_data` mode (own choice, not a Google number) | |
+| `caps.*` | proposals 5, table-stakes slots 2 (guideline), target queries 15, AI prompts 40, runs 3, grid 7, grid keywords 10, crawl pages 25, competitor pages 8, page cooldown 14 days | |
 | `thresholds.gates.*` | section 10 numbers | page gates |
 | `thresholds.teardown.*` | section 10a numbers and weights | teardown |
 | `thresholds.regression.*` | performance 90, CLS 0.05, LCP 2500 ms | regression guard |

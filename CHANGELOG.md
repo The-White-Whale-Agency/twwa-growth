@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.2.0 (unreleased)
+
+- Planning is led by the model: `plan.py candidates` lists every possible action with its numbers, `plan.py decide` checks the pick against the hard rules and remembers it. `plan.py rank` is gone.
+- New knowledge base `references/principles.md`: what the choice rests on, with sources and evidence strength.
+- Long and question queries from Search Console, including German compounds with a price word.
+- New checks: empty hours or services in the Business Profile, the Search generative AI control (manual), one repeated link text on a money page.
+- A mode for sites with little data.
+- Fixed: only the first opportunity of each kind could enter a cycle; a search query containing `$(...)` could run a shell command through a printed propose line.
+- Not yet run on a real client.
+
 ## 0.1.2 (2026-12-03)
 
 - The plugin no longer looks for an OAuth client inside its own folder (`config/oauth_client.json`). The private team copy is discontinued: on each computer put your client file at `~/.config/twwa-growth/client_secret.json` once.

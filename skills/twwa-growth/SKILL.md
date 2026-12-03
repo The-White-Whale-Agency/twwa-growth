@@ -26,6 +26,10 @@ If `${CLAUDE_PLUGIN_ROOT}` is empty, the plugin root is two directories above th
 
 Load `references/modes.md` for the exact phase sequence of the chosen mode and `references/phase-map.md` for which skill and script each phase uses. Shared rules: `../../references/safety.md` (load before any write).
 
+## What the judgement rests on
+
+`../../references/principles.md`: the working principles with their sources and evidence strength. Read it before planning; add to it when a source or a measurement changes what we believe.
+
 ## Always
 
 1. `twwa_state.py status` (client) or nothing (prospect). If `STOP` exists, stop and say why.

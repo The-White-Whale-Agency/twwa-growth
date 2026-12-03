@@ -13,7 +13,7 @@ It is not an article generator. It ships few changes, each with a hypothesis, a 
 
 The plugin contains no pricing and no packaging. It is a capability; what TWWA charges for it is decided outside the plugin. Website tier handling (scope file) stays.
 
-Dependency order of work (dossier 00, 02 §6). Groups 1, 2, 4 and 5 are table stakes. Broken table stakes (P1) always come first; otherwise table-stakes items take at most 2 of the 5 slots of a cycle while teardown-driven actions exist:
+Dependency order of work (dossier 00, 02 §6). Groups 1, 2, 4 and 5 are table stakes. Broken table stakes (P1) always come first (enforced by `plan.py decide`). The order below guides the model's pick; usually at most 2 of the 5 slots go to table stakes while teardown-driven actions exist:
 
 1. tracking
 2. GBP fundamentals
@@ -280,7 +280,7 @@ All are in `skills/<name>/SKILL.md`, with `name` equal to the folder name. The d
 | `twwa-check` | Read-only audit. Client mode (repo plus live site) or prospect mode (any URL, no repo, no credentials). Never writes to the site, never posts forms on sites TWWA does not control | URL or repo | findings JSON, German check report, for prospects a one-page "Sichtbarkeits-Check" and a call opener | `references/check-areas.md`, `references/prospect-mode.md` |
 | `twwa-onboard` | Creates the state folder, fills `business.json` from the repo and the live Impressum, marks unknowns, lists access to request, writes owner questions | repo | state folder, `clients-questions` additions, connector status | `references/onboarding.md`, shared `references/state-and-config.md` |
 | `twwa-serp-teardown` | The central analysis. For each target query: who is first to third in organic, in the map pack and in AI answers, why they win, the gap against the client, winnability, and backlog items with priority and expected time | business.json, keywords.json, provider layer | `teardowns/<date>/`, backlog items | `references/method.md`, `references/data-points.md`, `references/gap-scoring.md`, `references/gap-to-action.md` |
-| `twwa-plan` | Turns the teardown backlog, findings and opportunities into at most 5 proposed actions, each with hypothesis, metric, window, control pages, owner effort, risk; out-of-scope items become proposals. Refuses to plan growth actions without a teardown younger than 35 days (table-stakes and P1 fixes excepted) | teardowns, findings, backlog, config | proposed actions, German plan for the owner, proposals | `references/planning.md` |
+| `twwa-plan` | The model picks at most 5 actions from all candidates, judging site and niche against `references/principles.md`; each with reason, numbers, confidence, expectation and window; out-of-scope items become proposals | candidates, long queries, past decisions, principles | decision, proposed actions, German plan for the owner, proposals | `references/principles.md` |
 | `twwa-ship` | Implements one approved action: branch, change, build, gate scripts, preview, approval verification, merge per autopilot, live verification, IndexNow, log | action id | branch, preview URL, approval packet, `shipped` event | `references/ship-path.md`, `references/revert.md` |
 | `twwa-tech` | Astro and Vercel technical audit and fixers: canonical and slash policy, redirects, sitemap, robots and AI-bot policy, schema from `business.json`, internal links, images, preview noindex, IndexNow | repo or URL | findings, fix branches via `twwa-ship` | `references/astro-vercel.md`, `references/schema.md`, `references/indexing.md` |
 | `twwa-gbp` | Google Business Profile connector and playbook: read everything (information, performance, reviews, posts, media, notifications) for TWWA's and clients' profiles, audit field by field against the pack winners, suspension-risk lint, edit pacing, and writes behind the approval gate (review replies, posts, info edits) | business.json, GBP API or manual snapshot | `snapshots/<date>/gbp.json`, findings, drafts, executed writes with log | `references/gbp-playbook.md`, `references/gbp-api-setup.md`, `references/suspension.md` |
@@ -374,7 +374,7 @@ Rules for every script:
 | `monitor.py` | `crawl`, `ranks`, `ai`, `bots`, `competitors`, `all` | Scheduled monitors (section 12b) |
 | `measure.py` | `baseline`, `evaluate`, `alerts` | Action verdicts and alerts (section 12) |
 | `opportunities.py` | `detect`, `cannibalisation` | Striking distance, CTR outliers, uncovered clusters, prune candidates, cannibalisation, review velocity gap, seasonal triggers, source changes, missing monthly project report |
-| `plan.py` | `rank` | Builds the cycle from the teardown backlog, audit findings and opportunities: P1 first, table-stakes slots, then teardown-driven actions ordered by query value times winnability times gap closed over effort; applies caps and scope |
+| `plan.py` | `candidates`, `decide` | `candidates` lists every possible action with its numbers, unranked; `decide` enforces the hard rules (known ids, free slots, P1 first, reasons), records the pick and prints the propose lines |
 | `check_report.py` | `client`, `prospect` | Assembles findings into the German check report, the prospect one-pager and the call opener |
 | `report.py` | `build`, `owner-request` | Monthly report and the single German owner request |
 

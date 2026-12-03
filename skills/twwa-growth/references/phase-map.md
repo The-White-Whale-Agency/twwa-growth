@@ -17,4 +17,4 @@
 | loop | weekly digest | twwa-weekly | monitor.py |
 | report | German one-pager | twwa-report | report.py, leads.py |
 
-Broken table stakes (P1) always come first; otherwise table-stakes groups take at most 2 of the 5 slots while teardown-driven work exists.
+Broken things (P1) always come first (enforced by `plan.py decide`). The group order above is a guide: the model picks per site, usually with at most 2 table-stakes items while teardown-driven work exists.
