@@ -283,5 +283,69 @@ class DecisionTests(Planning):
         self.assertIn("'kostet $HOME", line)
 
 
+class RunningWorkTests(Planning):
+    """A pick is followed by its candidate id, not by its title."""
+
+    def pick_and_propose(self, *ids):
+        path = self.c.tmp / "decision.json"
+        path.write_text(json.dumps({"selected": [DecisionTests.pick(i) for i in ids], "deferred_de": "Rest"}), encoding="utf-8")
+        code, out, err = tu.run("plan.py", "--state", str(self.c.state), "decide", "--file", str(path))
+        self.assertEqual(code, 0, err)
+        for line in out.strip().splitlines():
+            code, o, e = tu.run("twwa_actions.py", "--state", str(self.c.state), *shlex.split(line)[2:])
+            self.assertEqual(code, 0, o + e)
+
+    def ids(self):
+        return [c["id"] for c in plan.candidates(self.c.state)["candidates"]]
+
+    def two_orphans(self):
+        f = {"id": "tech.links.orphan", "status": "verified", "severity": "P3", "title_de": "Seite ohne interne Links", "action_type": "tech_fix"}
+        self.findings([dict(f, evidence={"url": "https://x.example/a"}), dict(f, evidence={"url": "https://x.example/b"})])
+        return ["finding:tech.links.orphan:https://x.example/%s" % x for x in "ab"]
+
+    def test_same_titled_finding_on_another_page_stays(self):
+        a, b = self.two_orphans()
+        self.pick_and_propose(a)
+        self.assertEqual(self.ids(), [b])
+
+    def test_two_same_titled_picks_become_two_actions(self):
+        a, b = self.two_orphans()
+        self.pick_and_propose(a, b)
+        events = st.read_jsonl(self.c.state / "actions.jsonl")
+        self.assertEqual(len({e["action_id"] for e in events}), 2)
+
+    def test_two_content_edits_on_one_page_are_refused_at_decision_time(self):
+        self.opportunities([self.striking("putz kosten"), self.striking("fassade streichen")])
+        path = self.c.tmp / "decision.json"
+        path.write_text(json.dumps({"selected": [DecisionTests.pick("opp:striking_distance:" + q) for q in ("putz kosten", "fassade streichen")],
+                                    "deferred_de": "Rest"}), encoding="utf-8")
+        code, _, err = tu.run("plan.py", "--state", str(self.c.state), "decide", "--file", str(path))
+        self.assertEqual(code, 2)
+        self.assertIn("/a;", err)
+        self.assertFalse((self.c.state / "decisions.jsonl").exists())
+
+    def test_pages_are_stored_as_site_paths(self):
+        self.opportunities([self.striking("putz kosten", page="https://x.example/leistung/putz#preise")])
+        self.pick_and_propose("opp:striking_distance:putz kosten")
+        self.assertEqual(st.read_jsonl(self.c.state / "actions.jsonl")[0]["pages_affected"], ["/leistung/putz"])
+
+    def test_new_numbers_in_the_title_do_not_lose_the_action(self):
+        self.opportunities([self.striking("putz kosten", reason_de="Position 11.0 bei 80 Impressionen")])
+        self.pick_and_propose("opp:striking_distance:putz kosten")
+        self.opportunities([self.striking("putz kosten", reason_de="Position 9.4 bei 120 Impressionen", impressions=120)])
+        res = plan.candidates(self.c.state)
+        self.assertEqual(res["candidates"], [])
+        self.assertEqual(res["history"][0]["selected"][0]["action_state"], "proposed")
+
+    def test_written_scope_offer_is_not_offered_again(self):
+        (self.c.state / "teardowns" / "2026-11-17").mkdir(parents=True)
+        st.save_json(self.c.state / "backlog.json", {"items": [{"key": "onpage_rewrite:dedicated_page", "source": "teardown", "status": "open",
+                     "action_type": "onpage_rewrite", "reason_de": "eigene Seite fehlt", "queries": ["q"], "scope_proposal": True}]})
+        self.pick_and_propose("teardown:onpage_rewrite:dedicated_page")
+        res = plan.candidates(self.c.state)
+        self.assertEqual(res["candidates"], [])
+        self.assertTrue(any("Angebot" in n for n in res["notes"]))
+
+
 if __name__ == "__main__":
     unittest.main()

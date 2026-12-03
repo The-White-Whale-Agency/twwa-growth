@@ -8,7 +8,8 @@
 - New checks: empty hours or services in the Business Profile, the Search generative AI control (manual), one repeated link text on a money page.
 - A mode for sites with little data.
 - Fixed: only the first opportunity of each kind could enter a cycle; a search query containing `$(...)` could run a shell command through a printed propose line.
-- Not yet run on a real client.
+- Actions are linked to their candidate (`twwa_actions.py propose --candidate`), and the pages they change are passed on, so the one-edit-per-page cap and the before/after measurement see them.
+- Not yet run on a real client. How stable the model's picks are between runs has not been measured.
 
 ## 0.1.2 (2026-12-03)
 

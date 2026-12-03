@@ -361,7 +361,7 @@ def _payload_from_args(args: Any, cfg: Dict[str, Any], acts: Dict[str, Any]) -> 
         "baseline_snapshot": pick("baseline_snapshot"),
         "artifacts": pick("artifacts", []),
     }
-    for extra in ("template", "cost_usd", "legal_text", "p1", "town", "service"):
+    for extra in ("template", "cost_usd", "legal_text", "p1", "town", "service", "candidate"):
         v = getattr(args, extra, None)
         if v not in (None, False, ""):
             p[extra] = v
@@ -381,6 +381,10 @@ def _find_duplicate(acts: Dict[str, Any], p: Dict[str, Any]) -> Optional[str]:
     for k, a in acts.items():
         if a.get("state") not in OPEN_STATES:
             continue
+        if a.get("candidate") and p.get("candidate"):
+            if a["candidate"] == p["candidate"]:
+                return k
+            continue  # same wording, different candidate (e.g. the same finding on another page)
         if a.get("type") == p["type"] and sorted(a.get("pages_affected") or []) == sorted(p["pages_affected"]) \
                 and sorted(a.get("source_findings") or []) == sorted(p["source_findings"]) and a.get("title_de") == p["title_de"]:
             return k
@@ -806,6 +810,7 @@ def build_parser() -> Any:
     sp.add_argument("--baseline", dest="baseline_snapshot")
     sp.add_argument("--artifact", dest="artifacts", action="append", default=[], help="repo-relative file that is part of the approved content")
     sp.add_argument("--template", help="page template id (Gate G pilot)")
+    sp.add_argument("--candidate", help="id from `plan.py candidates`; keeps the action linked to what it came from")
     sp.add_argument("--town")
     sp.add_argument("--service")
     sp.add_argument("--cost-usd", dest="cost_usd", type=float)

@@ -11,6 +11,7 @@ import os
 import re
 import shlex
 import sys
+import urllib.parse
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -56,7 +57,10 @@ def _actions(state: Path) -> Dict[str, Dict[str, Any]]:
     return twwa_actions.load_actions(state)
 
 
-def _same_action(action: Dict[str, Any], action_type: str, title: str) -> bool:
+def _same_action(action: Dict[str, Any], candidate_id: str, action_type: str, title: str) -> bool:
+    """By candidate id: titles repeat across pages and carry numbers that change. Title only for actions proposed without one."""
+    if action.get("candidate"):
+        return action["candidate"] == candidate_id
     return action.get("type") == action_type and action.get("title_de") == title[:120]
 
 
@@ -66,7 +70,7 @@ def history(state: Path, limit: int = 5) -> List[Dict[str, Any]]:
     out = st.read_jsonl(state / "decisions.jsonl")[-limit:]
     for decision in out:
         for item in decision.get("selected", []):
-            matches = [a for a in acts.values() if _same_action(a, item.get("action_type", ""), item.get("title_de", ""))]
+            matches = [a for a in acts.values() if _same_action(a, item.get("id", ""), item.get("action_type", ""), item.get("title_de", ""))]
             if matches:
                 last = matches[-1]
                 item["action_state"] = last.get("state")
@@ -155,12 +159,17 @@ def candidates(state: Path) -> Dict[str, Any]:
                            queries=list(i.get("queries") or []), scope_proposal=bool(i.get("scope_proposal")),
                            window_days=i.get("evaluate_after_days"), facts=facts))
 
-    in_work = {aid: a for aid, a in _actions(state).items() if a.get("state") in ("proposed", "approved", "shipped")}
+    acts = _actions(state)
+    in_work = {aid: a for aid, a in acts.items() if a.get("state") in ("proposed", "approved", "shipped")}
+    offered = {aid: a for aid, a in acts.items() if a.get("state") == "blocked" and a.get("state_reason") == "scope"}
     todo = []
     for c in found.values():
-        running = [aid for aid, a in in_work.items() if _same_action(a, c["action_type"], c["title_de"])]
-        if running:
-            notes.append("Schon in Arbeit (%s): %s" % (running[0], c["title_de"]))
+        def linked(group: Dict[str, Dict[str, Any]]) -> List[str]:
+            return [aid for aid, a in group.items() if _same_action(a, c["id"], c["action_type"], c["title_de"])]
+        if linked(in_work):
+            notes.append("Schon in Arbeit (%s): %s" % (linked(in_work)[0], c["title_de"]))
+        elif linked(offered):
+            notes.append("Als Angebot beim Inhaber (%s): %s" % (linked(offered)[0], c["title_de"]))
         else:
             todo.append(c)
 
@@ -168,6 +177,11 @@ def candidates(state: Path) -> Dict[str, Any]:
             "mode": "little_data" if little else "data", "candidates": todo,
             "long_queries": (st.load_latest_snapshot(state, "opportunities") or {}).get("long_queries", []),
             "history": history(state), "notes": notes}
+
+
+def page_paths(pages: List[str]) -> List[str]:
+    """Actions store site paths ("/leistung"): IndexNow, the page cap and the before/after measurement expect them."""
+    return list(dict.fromkeys(urllib.parse.urlsplit(u).path or "/" for u in pages if u))
 
 
 def validate_decision(doc: Any, cands: Dict[str, Any]) -> List[str]:
@@ -203,6 +217,15 @@ def validate_decision(doc: Any, cands: Dict[str, Any]) -> List[str]:
             errs.append("selected[%d].principles must be a list like [\"P7\"]" % n)
     if len(doc["selected"]) > cands["slots"]:
         errs.append("%d selected but only %d free slots" % (len(doc["selected"]), cands["slots"]))
+    import twwa_actions  # type: ignore
+    edited: Dict[str, str] = {}
+    for cid in picked:
+        if known[cid]["action_type"] not in twwa_actions.CONTENT_TYPES:
+            continue
+        for page in page_paths(known[cid]["pages"]):
+            if page in edited:
+                errs.append("one content edit per page: %s and %s both change %s; pick one and name both queries in why_de" % (edited[page], cid, page))
+            edited[page] = cid
     p1 = [c["id"] for c in cands["candidates"] if c["p1"]]
     if sum(1 for i in picked if i in p1) < min(len(p1), cands["slots"]):
         errs.append("P1 findings come first; not selected: %s" % ", ".join(i for i in p1 if i not in picked))
@@ -212,7 +235,9 @@ def validate_decision(doc: Any, cands: Dict[str, Any]) -> List[str]:
 def propose_line(c: Dict[str, Any], item: Dict[str, Any]) -> str:
     args = ["--type", c["action_type"], "--title-de", c["title_de"][:120], "--metric", METRIC.get(c["action_type"], "gsc.clicks"),
             "--hypothesis", "%s Erwartung: %s" % (item["why_de"].strip(), item["expected_de"].strip()),
-            "--window", str(item["check_after_days"])]
+            "--window", str(item["check_after_days"]), "--candidate", c["id"]]
+    for page in page_paths(c["pages"])[:5]:
+        args += ["--pages", page]
     if c["queries"]:
         args += ["--queries", ",".join(c["queries"][:5])]
     if c["source"] == "finding":
