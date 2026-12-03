@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Opportunity detection from the client's own data: striking-distance queries, CTR outliers, uncovered clusters,
-prune candidates, cannibalisation, GA4 findings (missing key events, money pages without conversions, low
+prune candidates, cannibalisation, long and question queries, GA4 findings (missing key events, money pages without conversions, low
 engagement, Search Console vs GA4 gap), review velocity gap, seasonal triggers, changed sources and a missing
 monthly project report. Writes snapshots/<date>/opportunities.json for plan.py."""
 from __future__ import annotations
@@ -25,6 +25,32 @@ def expected_ctr(pos: float, curve: Dict[str, Any]) -> float:
         if pos <= p:
             return v
     return pts[-1][1] if pts else 0.0
+
+
+def long_queries(rows: List[Dict[str, Any]], cfg: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Long and question queries with the page that currently answers them (principle P7). Grouping by meaning is the
+    model's job. A price word also counts as the tail of a German compound ("dachsanierungskosten")."""
+    lt = cfg["thresholds"]["longtail"]
+    words, tails = set(lt["question_words"]), tuple(lt["compound_tails"])
+    agg: Dict[str, Dict[str, Any]] = {}
+    for r in rows:
+        q = (r.get("query") or "").lower().strip()
+        if not q or r.get("branded"):
+            continue
+        tokens = q.split()
+        question = any(t in words or t.endswith(tails) for t in tokens)
+        if len(tokens) < lt["min_words"] and not question:
+            continue
+        a = agg.setdefault(q, {"query": q, "impressions": 0, "clicks": 0, "weighted": 0.0, "pages": {}, "question": question})
+        a["impressions"] += r.get("impressions") or 0
+        a["clicks"] += r.get("clicks") or 0
+        a["weighted"] += (r.get("position") or 0) * (r.get("impressions") or 0)
+        if r.get("page"):
+            a["pages"][r["page"]] = a["pages"].get(r["page"], 0) + (r.get("impressions") or 0)
+    out = [{"query": a["query"], "impressions": a["impressions"], "clicks": a["clicks"],
+            "position": round(a["weighted"] / a["impressions"], 1) if a["impressions"] else None,
+            "page": max(a["pages"], key=a["pages"].get) if a["pages"] else None, "question": a["question"]} for a in agg.values()]
+    return sorted(out, key=lambda i: (-i["impressions"], i["query"]))[:lt["max_items"]]
 
 
 def cannibalisation(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -79,9 +105,10 @@ def ga4_items(cfg: Dict[str, Any], gsc: Optional[Dict[str, Any]], ga: Dict[str, 
 def detect(state: Path) -> Dict[str, Any]:
     cfg, b = st.load_config(state), st.load_business(state) or {}
     gsc = st.load_latest_snapshot(state, "gsc")
-    out: Dict[str, Any] = {"date": st.today(), "items": [], "not_checked": []}
+    out: Dict[str, Any] = {"date": st.today(), "items": [], "long_queries": [], "not_checked": []}
     add = lambda **kw: out["items"].append(kw)  # noqa: E731
     if gsc:
+        out["long_queries"] = long_queries(gsc.get("rows", []), cfg)
         curve = _curve()
         agg: Dict[tuple, Dict[str, float]] = {}
         for r in gsc.get("rows", []):
