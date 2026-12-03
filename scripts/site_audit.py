@@ -859,6 +859,11 @@ def check_links(ctx: Ctx) -> Dict[str, Any]:
         if not g["inlinks"]:
             ctx.add(F("tech.links.orphan", "tech", "P3", "Seite ohne interne Links", "%s wird von keiner anderen Seite verlinkt." % p,
                       evidence={"url": info["url"], "file": info.get("file"), "snippet": p}, action_type="tech_fix"))
+        texts = {a.strip().lower() for a in g["anchors"] if a.strip()}
+        if p in money and len(g["inlinks"]) >= 3 and len(texts) == 1:
+            ctx.add(F("tech.links.anchor_uniform", "tech", "P3", "Interne Links mit immer gleichem Text",
+                      "%s wird %d-mal verlinkt, immer mit dem Text \"%s\". Unterschiedliche, beschreibende Linktexte verwenden (Korrelation, kein Beweis)." % (p, len(g["inlinks"]), next(iter(texts))),
+                      evidence={"url": info["url"], "file": info.get("file"), "value": len(g["inlinks"])}, action_type="tech_fix"))
         if p in money and len(g["inlinks"]) < 3:
             ctx.add(F("tech.links.money_few_inlinks", "tech", "P3", "Wichtige Seite mit wenig internen Links", "%s hat %d interne Verlinkung(en); Ziel sind mindestens 3." % (p, len(g["inlinks"])),
                       evidence={"url": info["url"], "file": info.get("file"), "value": len(g["inlinks"])}, action_type="tech_fix"))

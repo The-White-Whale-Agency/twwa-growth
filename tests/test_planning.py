@@ -3,7 +3,10 @@ from __future__ import annotations
 
 import json
 import re
+import shutil
+import tempfile
 import unittest
+from pathlib import Path
 
 import twwa_testutil as tu
 
@@ -60,6 +63,61 @@ class LongQueryTests(unittest.TestCase):
             self.assertEqual([i["query"] for i in opportunities.detect(c.state)["long_queries"]], ["was kostet putz"])
         finally:
             c.cleanup()
+
+
+class ProfileAndAiControlTests(unittest.TestCase):
+    def setUp(self):
+        self.c = tu.TempClient()
+        self.addCleanup(self.c.cleanup)
+
+    def kinds(self, profile=None, checks=None):
+        if profile is not None:
+            st.save_json(st.snapshot_dir(self.c.state) / "gbp.json", {"source": "gbp", "profile": profile, "reviews": {}})
+        if checks is not None:
+            cfg = st.load_json(self.c.state / "config.json", {})
+            cfg["checks"] = checks
+            st.save_json(self.c.state / "config.json", cfg)
+        return {i["kind"]: i for i in opportunities.detect(self.c.state)["items"]}
+
+    def test_missing_hours_and_services_are_reported(self):
+        item = self.kinds(profile={"hours": None, "services": []})["gbp_profile_gap"]
+        self.assertEqual((item["action_type"], item["priority_group"]), ("gbp_content_edit", 2))
+        self.assertIn("Öffnungszeiten", item["reason_de"])
+        self.assertIn("Leistungen", item["reason_de"])
+
+    def test_filled_profile_is_quiet(self):
+        self.assertNotIn("gbp_profile_gap", self.kinds(profile={"hours": {"periods": [{}]}, "services": ["x"]}))
+
+    def test_manual_profile_without_these_fields_is_not_judged(self):
+        self.assertNotIn("gbp_profile_gap", self.kinds(profile={"name": "x"}))
+
+    def test_ai_control_unchecked_until_confirmed(self):
+        item = self.kinds()["ai_control_unchecked"]
+        self.assertIsNone(item["action_type"])
+        self.assertNotIn("ai_control_unchecked", self.kinds(checks={"search_ai_control": "included"}))
+
+
+class AnchorTests(unittest.TestCase):
+    def audit(self, anchors):
+        tmp = Path(tempfile.mkdtemp(prefix="twwa-anchor-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        state = tmp / ".twwa-growth"
+        st.save_json(state / "config.json", {"site": {"money_pages": ["/leistung"]}})
+        dist = tmp / "dist"
+        pages = {"index": anchors[0], "a": anchors[1], "b": anchors[2], "leistung": None}
+        for name, text in pages.items():
+            link = '<a href="/leistung">%s</a>' % text if text else ""
+            path = dist / ("index.html" if name == "index" else "%s/index.html" % name)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("<html lang=de><head><title>%s</title></head><body><h1>%s</h1>%s</body></html>" % (name, name, link))
+        _, res = tu.run_json("site_audit.py", "--state", str(state), "dist", str(dist), "--site", "https://x.example")
+        return [f["id"] for f in res["findings"]]
+
+    def test_one_anchor_text_on_a_money_page_is_reported(self):
+        self.assertIn("tech.links.anchor_uniform", self.audit(["mehr", "mehr", "Mehr"]))
+
+    def test_varied_anchor_texts_are_quiet(self):
+        self.assertNotIn("tech.links.anchor_uniform", self.audit(["Fassade streichen", "mehr", "mehr"]))
 
 
 if __name__ == "__main__":

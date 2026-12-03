@@ -309,6 +309,8 @@ def validate_config(c: Dict[str, Any]) -> List[str]:
         errs.append("gbp.mode must be auto, api, manual or off")
     if c.get("gbp", {}).get("writes") not in ("approved", "off"):
         errs.append("gbp.writes must be approved or off")
+    if c.get("checks", {}).get("search_ai_control") not in ("unknown", "included", "excluded"):
+        errs.append("checks.search_ai_control must be unknown, included or excluded")
     if c.get("data", {}).get("pii") != "never":
         errs.append("data.pii must stay 'never'")
     if c.get("outreach", {}).get("send_mode") != "draft_only":

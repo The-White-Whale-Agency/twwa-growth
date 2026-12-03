@@ -156,8 +156,20 @@ def detect(state: Path) -> Dict[str, Any]:
         if rev.get("last_90") is not None and rev["last_90"] < 3:
             add(kind="review_velocity", action_type="review_engine", priority_group=4, value=rev["last_90"],
                 reason_de="Nur %d neue Bewertungen in 90 Tagen (Ziel: mindestens 1 pro Monat)" % rev["last_90"])
+        prof = gbp.get("profile") or {}
+        # only judge fields the snapshot carries: a manual export without them is "not checked", not "empty"
+        missing = [label for key, label in (("hours", "Öffnungszeiten"), ("services", "Leistungen")) if key in prof and not prof[key]]
+        if missing:
+            add(kind="gbp_profile_gap", action_type="gbp_content_edit", priority_group=2,
+                reason_de="Im Business Profile fehlen: %s (nur echte Angaben des Inhabers eintragen)" % ", ".join(missing))
     else:
         out["not_checked"].append("gbp")
+    ai_control = (cfg.get("checks") or {}).get("search_ai_control")
+    if ai_control != "included":
+        add(kind="ai_control_unchecked", action_type=None, priority_group=3,
+            reason_de=("Website ist von den KI-Funktionen der Google-Suche ausgeschlossen: mit dem Inhaber klären"
+                       if ai_control == "excluded" else
+                       "Search Console > Einstellungen > Search generative AI control prüfen und in config.checks.search_ai_control eintragen"))
     seas = (st.load_json(spend.DATA_DIR / "seasonality.json", {}) or {}).get("trades", {}).get(b.get("trade") or "", {})
     month = st.today_date().month
     if seas and seas.get("prepare_month") == month:

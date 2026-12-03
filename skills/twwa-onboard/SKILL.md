@@ -21,6 +21,7 @@ If `${CLAUDE_PLUGIN_ROOT}` is empty, the plugin root is two directories above th
    - Business Profile: `gbp.py locations`; set `business.gbp.location`; else `gbp.py template`. API access steps: skill `twwa-gbp` reference `gbp-api-setup.md`.
    - Vercel: `VERCEL_TOKEN` plus project and team id in config; analytics via MCP export.
    - Data providers: `providers.py list`; set `spend.monthly_cap_usd` only when the owner agreed.
+   - AI features in Google Search (no API in these scripts): in Search Console open Settings, "Search generative AI control", and record the result in `config.checks.search_ai_control` as `included` or `excluded`. Unchecked stays `unknown`.
 5. Baselines: `gsc.py snapshot`, `ga4.py snapshot`, `gbp.py snapshot`, `regression_guard.py baseline`, `ai_panel.py generate --write`.
 6. Owner questions (German) into the repo's `clients-questions/`: missing facts, service area with drive times and jobs per town, prices if they want them shown, memberships and partner programmes, consent wording sign-off. Mention the monthly project report format (`templates/de/projekt-kurzbericht.md`).
 7. Then run mode `check` and hand over what is set up, what is missing, and who must act.

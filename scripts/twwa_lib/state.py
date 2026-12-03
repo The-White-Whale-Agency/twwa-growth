@@ -50,6 +50,7 @@ DEFAULT_CONFIG: Dict[str, Any] = {
     "paid_ads": {"mode": "mention_only"},
     "data": {"pii": "never"},
     "autopilot": {"level": "off"},
+    "checks": {"search_ai_control": "unknown"},
     "language": {"client": "de", "internal": "auto"},
     "caps": {
         "proposals_per_cycle": 5,

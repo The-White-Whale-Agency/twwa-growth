@@ -75,6 +75,9 @@
   "autopilot": {
     "level": "off"
   },
+  "checks": {
+    "search_ai_control": "unknown"
+  },
   "language": {
     "client": "de",
     "internal": "auto"
