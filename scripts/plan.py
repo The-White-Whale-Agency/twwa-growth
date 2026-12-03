@@ -1,10 +1,15 @@
 #!/usr/bin/env python3
 """Cycle planner. `candidates` gathers every possible action (audit findings, own-data opportunities, teardown backlog)
 with the numbers behind it and does not rank: the model picks, judging this site and niche (references/principles.md).
+`decide` checks the model's pick against the hard rules (known ids, free slots, P1 first, a reason with numbers), writes it
+to decisions.jsonl and prints the `twwa_actions.py propose` line for each; the next `candidates` shows what came of it.
 Teardown work needs a teardown younger than 35 days; at most `caps.proposals_per_cycle` minus open proposals."""
 from __future__ import annotations
 
+import json
 import os
+import re
+import shlex
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -44,6 +49,30 @@ def open_proposals(state: Path) -> int:
     import twwa_actions  # type: ignore
     acts = twwa_actions.fold(st.read_jsonl(state / "actions.jsonl"))
     return sum(1 for a in acts.values() if a.get("state") in ("proposed", "approved"))
+
+
+def _actions(state: Path) -> Dict[str, Dict[str, Any]]:
+    import twwa_actions  # type: ignore
+    return twwa_actions.load_actions(state)
+
+
+def _same_action(action: Dict[str, Any], action_type: str, title: str) -> bool:
+    return action.get("type") == action_type and action.get("title_de") == title[:120]
+
+
+def history(state: Path, limit: int = 5) -> List[Dict[str, Any]]:
+    """The last decisions, each pick with what became of it (state and measured verdict, when it was proposed)."""
+    acts = _actions(state)
+    out = st.read_jsonl(state / "decisions.jsonl")[-limit:]
+    for decision in out:
+        for item in decision.get("selected", []):
+            matches = [a for a in acts.values() if _same_action(a, item.get("action_type", ""), item.get("title_de", ""))]
+            if matches:
+                last = matches[-1]
+                item["action_state"] = last.get("state")
+                if last.get("verdict"):
+                    item["verdict"] = last["verdict"]
+    return out
 
 
 def _gsc_numbers(state: Path) -> Tuple[Optional[float], Dict[str, int]]:
@@ -126,10 +155,93 @@ def candidates(state: Path) -> Dict[str, Any]:
                            queries=list(i.get("queries") or []), scope_proposal=bool(i.get("scope_proposal")),
                            window_days=i.get("evaluate_after_days"), facts=facts))
 
+    in_work = {aid: a for aid, a in _actions(state).items() if a.get("state") in ("proposed", "approved", "shipped")}
+    todo = []
+    for c in found.values():
+        running = [aid for aid, a in in_work.items() if _same_action(a, c["action_type"], c["title_de"])]
+        if running:
+            notes.append("Schon in Arbeit (%s): %s" % (running[0], c["title_de"]))
+        else:
+            todo.append(c)
+
     return {"date": st.today(), "slots": max(0, caps.get("proposals_per_cycle", 5) - open_proposals(state)),
-            "mode": "little_data" if little else "data", "candidates": list(found.values()),
+            "mode": "little_data" if little else "data", "candidates": todo,
             "long_queries": (st.load_latest_snapshot(state, "opportunities") or {}).get("long_queries", []),
-            "history": [], "notes": notes}
+            "history": history(state), "notes": notes}
+
+
+def validate_decision(doc: Any, cands: Dict[str, Any]) -> List[str]:
+    """Hard rules for a pick; empty list = valid. What is worth doing stays the model's judgement."""
+    if not isinstance(doc, dict) or not isinstance(doc.get("selected"), list):
+        return ["selected must be a list in a JSON object"]
+    errs: List[str] = []
+    if not str(doc.get("deferred_de") or "").strip():
+        errs.append("deferred_de is required: say what waits and why")
+    known = {c["id"]: c for c in cands["candidates"]}
+    picked: List[str] = []
+    for n, item in enumerate(doc["selected"], 1):
+        if not isinstance(item, dict):
+            errs.append("selected[%d] must be an object" % n)
+            continue
+        cid = item.get("id")
+        if not isinstance(cid, str) or cid not in known:
+            errs.append("unknown candidate id: %r (run `plan.py candidates --json`)" % (cid,))
+        elif cid in picked:
+            errs.append("%s is selected twice" % cid)
+        else:
+            picked.append(cid)
+        for key in ("why_de", "numbers_de", "expected_de"):
+            if not isinstance(item.get(key), str) or not item[key].strip():
+                errs.append("selected[%d].%s is required" % (n, key))
+        if item.get("confidence") not in ("high", "medium", "low"):
+            errs.append("selected[%d].confidence must be high, medium or low" % n)
+        days = item.get("check_after_days")
+        if not isinstance(days, int) or isinstance(days, bool) or days <= 0:
+            errs.append("selected[%d].check_after_days must be a whole number of days above 0" % n)
+        principles = item.get("principles", [])
+        if not isinstance(principles, list) or not all(isinstance(x, str) and re.match(r"^P\d+$", x) for x in principles):
+            errs.append("selected[%d].principles must be a list like [\"P7\"]" % n)
+    if len(doc["selected"]) > cands["slots"]:
+        errs.append("%d selected but only %d free slots" % (len(doc["selected"]), cands["slots"]))
+    p1 = [c["id"] for c in cands["candidates"] if c["p1"]]
+    if sum(1 for i in picked if i in p1) < min(len(p1), cands["slots"]):
+        errs.append("P1 findings come first; not selected: %s" % ", ".join(i for i in p1 if i not in picked))
+    return errs
+
+
+def propose_line(c: Dict[str, Any], item: Dict[str, Any]) -> str:
+    args = ["--type", c["action_type"], "--title-de", c["title_de"][:120], "--metric", METRIC.get(c["action_type"], "gsc.clicks"),
+            "--hypothesis", "%s Erwartung: %s" % (item["why_de"].strip(), item["expected_de"].strip()),
+            "--window", str(item["check_after_days"])]
+    if c["queries"]:
+        args += ["--queries", ",".join(c["queries"][:5])]
+    if c["source"] == "finding":
+        args += ["--findings", c["ref"]]
+    if c["p1"]:
+        args.append("--p1")
+    if c["scope_proposal"]:
+        args += ["--as-proposal", "--adds-page"]
+    # only the plugin path may expand; titles and queries come from outside text and stay literal
+    return 'python3 "${CLAUDE_PLUGIN_ROOT}/scripts/twwa_actions.py" propose ' + " ".join(shlex.quote(a) for a in args)
+
+
+def cmd_decide(args: Any) -> int:
+    state = st.require_state(args)
+    st.require_not_stopped(state)
+    try:
+        doc = json.loads(Path(args.file).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        cli.die(cli.EXIT_USAGE, "Cannot read the decision JSON %s: %s" % (args.file, exc))
+    cands = candidates(state)
+    errs = validate_decision(doc, cands)
+    if errs:
+        cli.die(cli.EXIT_USAGE, "Decision rejected, nothing written:\n  " + "\n  ".join(errs))
+    known = {c["id"]: c for c in cands["candidates"]}
+    selected = [dict(item, action_type=known[item["id"]]["action_type"], title_de=known[item["id"]]["title_de"]) for item in doc["selected"]]
+    st.append_jsonl(state / "decisions.jsonl", {"date": st.today(), "mode": cands["mode"], "selected": selected, "deferred_de": doc["deferred_de"]})
+    lines = [propose_line(known[item["id"]], item) for item in doc["selected"]]
+    cli.emit({"ok": True, "selected": len(selected), "propose_cmds": lines}, args, "\n".join(lines) or "Nichts ausgewählt (notiert).")
+    return cli.EXIT_OK
 
 
 def cmd_candidates(args: Any) -> int:
@@ -149,6 +261,9 @@ def main() -> int:
     p = cli.base_parser(__doc__, "example:\n  plan.py candidates --json")
     subs = cli.add_subcommands(p)
     cli.add_sub(subs, "candidates", "every possible action with its numbers, unranked").set_defaults(fn=cmd_candidates)
+    sp = cli.add_sub(subs, "decide", "check and record the model's pick, print the propose lines")
+    sp.add_argument("--file", required=True, help="decision JSON: selected[{id, why_de, numbers_de, confidence, expected_de, check_after_days, principles}], deferred_de")
+    sp.set_defaults(fn=cmd_decide)
     args = p.parse_args()
     return args.fn(args)
 

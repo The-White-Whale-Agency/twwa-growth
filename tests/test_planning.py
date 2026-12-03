@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import json
 import re
+import shlex
 import shutil
 import tempfile
 import unittest
@@ -195,6 +196,91 @@ class CandidateTests(Planning):
         res = plan.candidates(self.c.state)
         self.assertEqual(res["candidates"], [])
         self.assertTrue(any("Teardown" in n for n in res["notes"]))
+
+
+class DecisionTests(Planning):
+    def setUp(self):
+        super().setUp()
+        self.opportunities([self.striking("q%d" % i) for i in range(6)])
+        self.findings([{"id": "tech.noindex", "status": "verified", "severity": "P1", "title_de": "Startseite ist noindex",
+                        "action_type": "tech_fix", "evidence": {"url": "https://x.example/"}}])
+        self.p1 = "finding:tech.noindex:https://x.example/"
+
+    @staticmethod
+    def pick(cid, **extra):
+        return dict({"id": cid, "why_de": "Seite fast auf Seite eins", "numbers_de": "80 Impressionen, Position 11",
+                     "confidence": "medium", "expected_de": "mehr Klicks", "check_after_days": 28, "principles": ["P10"]}, **extra)
+
+    def decide(self, doc):
+        path = self.c.tmp / "decision.json"
+        path.write_text(doc if isinstance(doc, str) else json.dumps(doc), encoding="utf-8")
+        return tu.run("plan.py", "--state", str(self.c.state), "decide", "--file", str(path))
+
+    def rejected(self, doc, expect, code=2):
+        got, out, err = self.decide(doc)
+        self.assertEqual(got, code, out + err)
+        self.assertIn(expect, out + err)
+        self.assertNotIn("Traceback", err)
+        self.assertFalse((self.c.state / "decisions.jsonl").exists())
+
+    def doc(self, *ids, **extra):
+        return {"selected": [self.pick(i, **extra) for i in ids], "deferred_de": "Rest hat weniger Nachfrage"}
+
+    def test_unknown_id_is_rejected(self):
+        self.rejected(self.doc(self.p1, "opp:invented"), "opp:invented")
+
+    def test_leaving_out_a_p1_is_rejected(self):
+        self.rejected(self.doc("opp:striking_distance:q1"), "P1")
+
+    def test_more_than_the_free_slots_is_rejected(self):
+        self.rejected(self.doc(self.p1, *["opp:striking_distance:q%d" % i for i in range(5)]), "5")
+
+    def test_missing_reason_and_bad_confidence_are_rejected(self):
+        self.rejected(self.doc(self.p1, why_de=""), "why_de")
+        self.rejected(self.doc(self.p1, confidence="sure"), "confidence")
+        self.rejected(self.doc(self.p1, check_after_days=True), "check_after_days")
+        self.rejected({"selected": [self.pick(self.p1)]}, "deferred_de")
+        self.rejected({"selected": "x", "deferred_de": "y"}, "selected")
+        self.rejected({"selected": [self.pick(self.p1), self.pick(self.p1)], "deferred_de": "y"}, "twice")
+
+    def test_broken_json_gives_a_message(self):
+        self.rejected("{nope", "JSON")
+
+    def test_stop_blocks_the_decision(self):
+        (self.c.state / "STOP").write_text("halt")
+        self.rejected(self.doc(self.p1), "STOP", code=4)
+
+    def test_valid_decision_is_recorded_and_remembered(self):
+        code, out, err = self.decide(self.doc(self.p1, "opp:striking_distance:q1"))
+        self.assertEqual(code, 0, err)
+        self.assertEqual(out.count("twwa_actions.py"), 2)
+        self.assertIn("--p1", out)
+        self.assertIn("--window 28", out)
+        lines = (self.c.state / "decisions.jsonl").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(len(lines), 1)
+        hist = plan.candidates(self.c.state)["history"]
+        self.assertEqual([i["id"] for i in hist[0]["selected"]], [self.p1, "opp:striking_distance:q1"])
+        self.assertNotIn("action_state", hist[0]["selected"][0])
+
+    def test_history_shows_what_happened_and_open_actions_leave_the_list(self):
+        self.decide(self.doc(self.p1))
+        (self.c.state / "actions.jsonl").write_text("\n".join(json.dumps(e) for e in [
+            {"ts": "2026-11-17T10:00:00Z", "action_id": "2026-11-a01", "event": "proposed", "type": "tech_fix", "title_de": "Startseite ist noindex"},
+            {"ts": "2026-11-17T11:00:00Z", "action_id": "2026-11-a01", "event": "shipped"}]) + "\n")
+        res = plan.candidates(self.c.state)
+        self.assertEqual(res["history"][0]["selected"][0]["action_state"], "shipped")
+        self.assertNotIn(self.p1, [c["id"] for c in res["candidates"]])
+        self.assertTrue(any("2026-11-a01" in n for n in res["notes"]))
+
+    def test_outside_text_cannot_run_shell_commands(self):
+        evil = "preis $(touch pwned) `id`"
+        self.opportunities([self.striking(evil)])
+        _, out, _ = self.decide(self.doc(self.p1, "opp:striking_distance:" + evil, why_de="kostet $HOME"))
+        line = [l for l in out.splitlines() if "--queries" in l][0].strip()
+        self.assertNotIn('"preis', line)
+        args = shlex.split(line)
+        self.assertEqual(args[args.index("--queries") + 1], evil)
+        self.assertIn("'kostet $HOME", line)
 
 
 if __name__ == "__main__":
