@@ -5,5 +5,5 @@ The provider layer lives in ``twwa_lib.providers`` (separate component).
 """
 from __future__ import annotations
 
-__version__ = "0.1.2"
+__version__ = "0.2.0"
 PLUGIN_NAME = "twwa-growth"

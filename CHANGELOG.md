@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.0 (unreleased)
+## 0.2.0 (2026-12-04)
 
 - Planning is led by the model: `plan.py candidates` lists every possible action with its numbers, `plan.py decide` checks the pick against the hard rules and remembers it. `plan.py rank` is gone.
 - New knowledge base `references/principles.md`: what the choice rests on, with sources and evidence strength.
